@@ -1,0 +1,55 @@
+(()=> {
+"use strict";
+const el=id=>document.getElementById(id), uid=()=>crypto.randomUUID(), chave="oficina.arranjo.mapa.v1";
+const criar=(tag,txt)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e};
+function lista(id,pares,valor){const e=typeof id==="string"?el(id):id;e.replaceChildren(...pares.map(([v,n])=>new Option(n,v)));e.value=String(valor)}
+function nome(m){return m>=20?tecnicasMapa[m-20].codigo+" · "+tecnicasMapa[m-20].nome:({"-1":"Manter escrita","-2":"Fazer pausa",9:"Background melódico",11:"Melodia em solo",12:"Melodia em soli",13:"Ritmo automático · baixo",14:"Ritmo automático · bateria"})[m]||modos[m]}
+function modelo(i,n,anterior){
+ const p=montarModelo(i,n,[],-1);
+ p.colunas.forEach(c=>c.uid=uid());
+ return {...p,formato:"oficina-de-arranjo",versao:1,projeto:uid(),titulo:anterior?.titulo||"Meu arranjo",modelo:modelosMapa[i].nome,compassos:n,melodia:anterior?.melodia??0,harmonia:anterior?.harmonia??0,voz:anterior?.voz??1,fonte:anterior?.fonte??0,cifras:anterior?.cifras||"",gravar:anterior?.gravar??true,aplicar:{secao:-1,instrumento:-1}};
+}
+let d=modelo(0,29),r=0,c=0,pendente=null,tempo;
+function msg(t){el("estado").textContent=t;clearTimeout(tempo);tempo=setTimeout(()=>el("estado").textContent="",8000)}
+function salvar(){try{localStorage.setItem(chave,JSON.stringify(d))}catch{msg("Não foi possível guardar o rascunho. Exporte o JSON para conservá-lo.")}}
+function som(){if(!el("som").checked)return;try{const ctx=new AudioContext(),o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=520;g.gain.setValueAtTime(.04,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.08);o.start();o.stop(ctx.currentTime+.08);o.onended=()=>ctx.close()}catch{}}
+try{const raw=localStorage.getItem(chave);if(raw)d=verificarMapa(JSON.parse(raw));el("som").checked=localStorage.getItem("edutec.efeitos")==="true"}catch{msg("O rascunho guardado não pôde ser lido. Você pode abrir um JSON.")}
+const cel=(ri,ci)=>d.trechos[ri].celulas[ci]||{modo:-1,padrao:0};
+function grade(){
+ const tab=el("grade");tab.replaceChildren();const tr=tab.createTHead().insertRow();tr.append(criar("th","Instrumento"));
+ for(const s of d.trechos){const th=criar("th",s.nome);th.append(criar("small","c. "+s.de+"–"+s.ate));tr.append(th)}
+ const corpo=tab.createTBody();d.colunas.forEach((ins,ci)=>{const row=corpo.insertRow();row.append(criar("th",ins.nome));d.trechos.forEach((s,ri)=>{
+ const v=cel(ri,ci),b=criar("button",v.modo>=20?tecnicasMapa[v.modo-20].codigo:nome(v.modo));const pat=opcoesDoMapa(v.modo);
+ if(v.modo>=0)b.append(criar("small",pat.length>1?pat[v.padrao]:tecnicasMapa[v.modo-20]?.nome||pat[0]));
+ b.dataset.fam=tecnicasMapa[v.modo-20]?.familia||([4,5,13,14].includes(v.modo)?"base":"");b.setAttribute("aria-pressed",ri===r&&ci===c);b.setAttribute("aria-label",ins.nome+", "+s.nome+", "+nome(v.modo)+", "+pat[v.padrao]);b.onclick=()=>{el("grade").querySelector('[aria-pressed=true]')?.setAttribute("aria-pressed","false");b.setAttribute("aria-pressed","true");r=ri;c=ci;inspetor();if(innerWidth<851)el("inspetor").scrollIntoView({block:"center"})};row.insertCell().append(b);
+ })})
+}
+function inspetor(){const v=cel(r,c),inst=d.colunas[c],t=tecnicasMapa[v.modo-20];el("alvo").textContent=inst.nome+" / "+d.trechos[r].nome;
+ lista("tecnica",modosDaPauta(inst.bateria).map(k=>[k,nome(k)]),v.modo);const op=opcoesDoMapa(v.modo);lista("padrao",op.map((n,i)=>[i,n]),v.padrao);el("rotPadrao").hidden=op.length<=1;el("rotGrupo").hidden=!(t?.vozes>1);el("grupo").value=v.grupo||"";el("nota").value=v.nota||"";el("ajuda").textContent=t?.vozes>1?"A voz 1 é a mais aguda. Use o mesmo nome de naipe nas células que formam o soli.":ajudaCamadas[v.modo]|| (v.modo===-1?"A escrita existente será preservada.":v.modo===-2?"A voz 1 receberá pausas neste trecho.":"A técnica escolhida será escrita na voz 1 da pauta de destino.");
+}
+function atualizar(v){d.trechos[r].celulas[c]={...cel(r,c),...v};salvar();grade();inspetor()}
+function campo(parent,tipo,valor,texto,fn){const l=criar("label",texto),i=criar("input");i.type=tipo;i.value=valor;if(tipo==="number")i.min="0";i.onchange=()=>fn(tipo==="number"?i.valueAsNumber:i.value);l.append(i);parent.append(l);return i}
+function remover(parent,label,fn){const b=criar("button","Retirar");b.setAttribute("aria-label",label);b.onclick=()=>{if(confirm(label+"?")){fn();salvar();tela()}};parent.append(b)}
+function registros(){
+ const ins=el("instrumentos"),sec=el("secoes");ins.replaceChildren();sec.replaceChildren();
+ d.colunas.forEach((v,i)=>{const box=criar("div");box.className="registro";campo(box,"text",v.nome,"Nome",x=>{v.nome=x;salvar();tela()});campo(box,"number",v.pauta+1,"Destino",x=>{v.pauta=x-1;salvar()});if(d.colunas.length>1)remover(box,"Retirar "+v.nome,()=>{d.colunas.splice(i,1);for(const s of d.trechos){const novo={};Object.entries(s.celulas).forEach(([k,v])=>{if(+k!==i)novo[+k>i?+k-1:+k]=v});s.celulas=novo}c=0;d.aplicar.instrumento=-1});ins.append(box)});
+ d.trechos.forEach((v,i)=>{const box=criar("div");box.className="registro";for(const [k,t] of [["nome","Nome"],["de","Do"],["ate","Até"],["Caráter","Caráter"],["Dinâmica","Dinâmica"],["Levada / andamento","Levada"]])campo(box,["de","ate"].includes(k)?"number":"text",v[k]??"",t,x=>{v[k]=x;salvar();tela()});if(d.trechos.length>1)remover(box,"Retirar "+v.nome,()=>{d.trechos.splice(i,1);r=0;d.aplicar={secao:-1,instrumento:-1}});sec.append(box)})
+}
+function escopo(){lista("escopo",[[-1,"Mapa inteiro"],...d.trechos.map((s,i)=>[i,s.nome+" · c. "+s.de+"–"+s.ate])],d.aplicar.secao);lista("umInst",[[-1,"Todos os instrumentos"],...d.colunas.map((s,i)=>[i,s.nome])],d.aplicar.instrumento);el("umInst").disabled=d.aplicar.secao<0}
+function tela(){d.aplicar??={secao:-1,instrumento:-1};el("titulo").value=d.titulo;el("compassos").value=d.compassos;lista("modelo",modelosMapa.map((m,i)=>[i,m.nome]),Math.max(0,modelosMapa.findIndex(m=>m.nome===d.modelo)));
+ for(const k of ["melodia","harmonia"])el(k).value=d[k]+1;el("voz").value=d.voz;el("fonte").selectedIndex=d.fonte;el("cifras").value=d.cifras;el("gravar").checked=d.gravar;el("manual").hidden=!d.fonte;
+ el("resumo").textContent=d.modelo+" · "+d.colunas.length+" instrumentos · "+d.trechos.length+" trechos";grade();inspetor();registros();escopo()}
+function modal(t,fn){el("dt").textContent=t;el("df").replaceChildren();pendente=fn;el("dlg").showModal();return el("df")}
+el("dlg").onclose=()=>{if(el("dlg").returnValue==="ok"&&pendente){pendente();salvar();tela()}pendente=null};
+el("novoInst").onclick=()=>{let sel=criar("select");sel.setAttribute("aria-label","Instrumento");lista(sel,Object.entries(instrumentosMapa).map(([k,v])=>[k,v[1]]),"fl");modal("Adicionar instrumento",()=>{const [id,nome]=instrumentosMapa[sel.value];d.colunas.push({uid:uid(),nome,id,bateria:id==="drumset",pauta:-1});c=d.colunas.length-1}).append(sel)};
+el("novoTrecho").onclick=()=>{const s=d.trechos[r];if(s.de>=s.ate){msg("Selecione um trecho com dois ou mais compassos para dividi-lo.");return}
+ let pos,nom;const box=modal("Dividir "+s.nome,()=>{const split=pos.valueAsNumber;if(!Number.isInteger(split)||split<=s.de||split>s.ate){msg("O novo trecho deve começar dentro da seção.");return}const novo=structuredClone(s);novo.de=split;novo.nome=nom.value.trim()||"Trecho";s.ate=split-1;d.trechos.splice(++r,0,novo);d.aplicar={secao:-1,instrumento:-1}});nom=campo(box,"text","","Nome da nova seção",()=>{});pos=campo(box,"number",Math.floor((s.de+s.ate)/2)+1,"Compasso inicial",()=>{});pos.min=s.de+1;pos.max=s.ate};
+el("carregar").onclick=()=>{const n=el("compassos").valueAsNumber;if(!Number.isInteger(n)||n<1||n>9999){msg("Informe de 1 a 9999 compassos.");return}if(!confirm("Substituir a grade em edição pela formação selecionada?"))return;d=modelo(+el("modelo").value,n,d);r=c=0;salvar();tela();som()};
+el("tecnica").onchange=e=>atualizar({modo:+e.target.value,padrao:0});el("padrao").onchange=e=>atualizar({padrao:+e.target.value});for(const k of ["grupo","nota"])el(k).oninput=e=>{d.trechos[r].celulas[c]={...cel(r,c),[k]:e.target.value};salvar()};
+el("escopo").onchange=e=>{d.aplicar={secao:+e.target.value,instrumento:-1};escopo();salvar()};el("umInst").onchange=e=>{d.aplicar.instrumento=+e.target.value;salvar()};
+for(const k of ["melodia","harmonia","voz","titulo","cifras","fonte","gravar","compassos"])el(k).onchange=e=>{const i=e.target;d[k]=k==="gravar"?i.checked:k==="fonte"?i.selectedIndex:k==="titulo"||k==="cifras"?i.value:i.valueAsNumber-(["melodia","harmonia"].includes(k)?1:0);el("manual").hidden=!d.fonte;salvar()};
+el("som").onchange=()=>{localStorage.setItem("edutec.efeitos",el("som").checked);som()};
+function exportar(){try{verificarMapa(d);const u=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}));const a=criar("a");a.href=u;a.download=(d.titulo.replace(/[^\p{L}\p{N} -]/gu,"").trim()||"mapa")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);salvar();som();msg("Mapa exportado. Abra o JSON no plugin do MuseScore.")}catch(err){msg(err.message)}}
+el("exportar").onclick=el("exportarFim").onclick=exportar;el("abrir").onclick=()=>el("arquivo").click();el("arquivo").onchange=async e=>{try{const f=e.target.files[0];if(!f)return;const novo=verificarMapa(JSON.parse((await f.text()).replace(/^\uFEFF/,"")));if(!confirm("Abrir este mapa no lugar do rascunho atual?"))return;d=novo;r=c=0;salvar();tela();msg("Mapa aberto.")}catch(err){msg("Não foi possível abrir o mapa. "+err.message)}finally{e.target.value=""}};
+tela();
+})();

@@ -1,0 +1,17 @@
+# Oficina de Arranjo
+
+[Abra o editor de mapas](https://glauberlasantiago.github.io/oficina-de-arranjo/).
+
+Escolha uma formação, indique o número de compassos e carregue a grade. Cada célula define uma técnica e um padrão para um instrumento em um trecho. Os modelos iniciais são em 4/4. Há levadas específicas em 3/4 e 6/8 para baixo e bateria. As indicações de caráter, dinâmica e andamento são anotações de planejamento.
+
+O arquivo JSON contém a formação, os trechos, as técnicas, as vozes de soli, as pautas de origem e o escopo da aplicação. A partitura fica no MuseScore. O editor guarda o rascunho no navegador do dispositivo.
+
+## Aplicar um mapa
+
+1. Baixe o ZIP do plugin na página do editor. Extraia a pasta Oficina_de_Arranjo na pasta de plugins das preferências do MuseScore Studio 4.7. Recarregue e habilite o plugin no gerenciador.
+2. No site, exporte o JSON. Abra sua partitura no MuseScore e execute Oficina de Arranjo.
+3. Abra o JSON, confira os destinos e a prévia e clique em Aplicar à partitura. Ctrl+Z desfaz a escrita.
+
+Para revisar, reabra o mesmo JSON no site, altere a técnica e selecione a seção e o instrumento na etapa 3. O importador reconhece os destinos da aplicação anterior pelo identificador do projeto e do instrumento, guardados na partitura. Salve a partitura para manter essa associação. A opção de carregar uma nova formação inicia um novo projeto.
+
+O site é estático. O catálogo e a validação do formato são compartilhados com o plugin em plugin/Musica.js.
