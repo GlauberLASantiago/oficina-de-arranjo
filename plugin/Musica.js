@@ -479,7 +479,8 @@ var novosRitmos=[
 })
 var inicioNovosBaixos=presets[4].length
 var inicioNovasBaterias=presets[5].length
-ritmos=ritmos.concat(novosRitmos)
+// Acrescente as variações restantes após os índices já usados em mapas antigos.
+ritmos=ritmos.concat(novosRitmos,solosBateria.filter(function(r){return ritmos.indexOf(r)<0}))
 presets[4]=presets[4].concat(nomesDos(novosRitmos))
 presets[5]=presets[5].concat(nomesDos(novosRitmos))
 function ritmoDoMenu(modo,indice){
@@ -1208,6 +1209,21 @@ function modosDaPauta(bateria) {
     tecnicasMapa.forEach(function(t,i){if(!bateria || t.familia==="base") lista.push(20+i)})
     return lista
 }
+function ritmoPorNome(nome){return ritmos.find(function(r){return r.nome===nome})}
+function modoDaBase(coluna,cel){
+    if(!cel) return -1
+    var t=tecnicasMapa[cel.modo-20], base=t && t.familia==="base"
+    if(coluna.bateria && (base || cel.modo===5 || cel.modo===14)) return 14
+    if(cel.modo===13 || cel.modo===4 || (base && ["contrabass","electric-bass","tuba"].indexOf(coluna.id)>=0)) return 13
+    return -1
+}
+function celulaComEstilo(mapa,coluna,cel){
+    if(!mapa.estilo || !cel || cel.estiloProprio) return cel
+    var modo=modoDaBase(coluna,cel)
+    if(modo<0) return cel
+    var indice=ritmos.findIndex(function(r){return r.nome===mapa.estilo})
+    return Object.assign({},cel,{modo:modo,padrao:indice})
+}
 function verificarMapa(d) {
     function exigir(ok,msg){if(!ok) throw Error(msg)}
     function inteiro(n,a,b){return Number.isInteger(n) && n>=a && n<=b}
@@ -1217,6 +1233,7 @@ function verificarMapa(d) {
     exigir(inteiro(d.compassos,1,9999),"Número de compassos inválido.")
     exigir(Array.isArray(d.colunas) && d.colunas.length>0 && Array.isArray(d.trechos) && d.trechos.length>0,"Inclua ao menos um instrumento e um trecho.")
     exigir(inteiro(d.melodia,0,999) && inteiro(d.harmonia,0,999) && inteiro(d.voz,1,4) && inteiro(d.fonte,0,1) && typeof d.cifras==="string" && typeof d.gravar==="boolean","Confira a pauta da melodia e a fonte das cifras.")
+    exigir(d.estilo===undefined || d.estilo==="" || !!ritmoPorNome(d.estilo),"Estilo musical desconhecido.")
     var chaves=[],pautas=[],fim=0
     d.colunas.forEach(function(c){
         exigir(c && typeof c.nome==="string" && c.nome.trim() && typeof c.uid==="string" && /^[a-zA-Z0-9-]{1,80}$/.test(c.uid) && chaves.indexOf(c.uid)<0,"Identificação de instrumento inválida.")

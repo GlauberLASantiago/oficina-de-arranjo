@@ -8,7 +8,7 @@ MuseScore {
     id: oficina
     title: "Oficina de Arranjo"
     description: "Importe o mapa da Oficina de Arranjo e escreva os instrumentos na partitura."
-    version: "4.1.1"
+    version: "4.2.0"
     categoryCode: "composing-arranging-tools"
     pluginType: "dialog"
     requiresScore: true
@@ -161,7 +161,7 @@ MuseScore {
         for(var n=1;n<=ultimo;n++,comp=comp.nextMeasure) {
             if(n<primeiro) continue
             var inicio=comp.tick.ticks, unidade=division/2
-            var tamanho=lerMetro(comp,ritmo && ritmo.metro || "4/4",n)
+            var tamanho=lerMetro(comp,celula.metro,n)
             var substituir=false, grade=[], solo=[]
             for(var k=0;k<tamanho;k++) grade.push({ocupado:false,ataque:false,altura:0})
             for(var seg=comp.firstSegment;seg;seg=seg.nextInMeasure) {
@@ -205,7 +205,10 @@ MuseScore {
                 var id=existente ? parteAlvo.instrumentIdAtTick(fraction(tickNota,division*4)) :
                     celula.id
                 var limitesNotas=ev.p.map(function(_,idx){return Musica.limitesDestino(id,tecnica && tecnica.familia==="base" && /bass|contrabass|tuba/.test(id) ? 4 : modo,null)})
-                if((lerLinha || modo===11) && ev.p.some(function(p,i){return p<limitesNotas[i][0] || p>limitesNotas[i][1]})) throw Error("Compasso "+n+": a linha escrita está fora da extensão de "+id+". Confira o registro da fonte ou o instrumento.")
+                if((lerLinha || modo===11) && ev.p.some(function(p,i){return p<limitesNotas[i][0] || p>limitesNotas[i][1]})){
+                    if(!ajustarRegistro.checked) throw Error("Compasso "+n+": a linha escrita está fora da extensão de "+id+". Ative o ajuste de oitava ou reveja o registro da fonte.")
+                    memoria.oitavaAjustada=true
+                }
                 ev.p=Musica.ajustarOitava(ev.p,limitesNotas)
             }
             if(memoria.oitavaAjustada) compassosAjustados.push(n)
@@ -364,7 +367,7 @@ MuseScore {
                 if(parcial && i!==secao) continue
                 for(var k=0;k<cols.length;k++) {
                     if(parcial && instrumento>=0 && k!==instrumento) continue
-                    var c=cols[k], cel=r.celulas[k]
+                    var c=cols[k], cel=Musica.celulaComEstilo(mapa,c,r.celulas[k])
                     if(!cel || cel.modo===-1) continue
                     local=r.nome+" · "+c.nome+" (compassos "+r.de+" a "+r.ate+")"
                     if(c.pauta>=0 && (c.pauta>=curScore.nstaves || idDaPauta(c.pauta)!==c.id)) throw Error("A pauta mudou desde que o mapa foi guardado. Confira a formação.")
@@ -383,6 +386,7 @@ MuseScore {
                             padrao-=vozes===2?0:vozes===3?2:5
                         }
                         var ritmo=Musica.ritmoDoMenu(cel.modo===13 || cel.modo===14 ? 8 : modo,cel.padrao),metro=ritmo && ritmo.metro || "4/4"
+                        if(!ritmo && mapa.estilo && (modo>=20 || modo===11 || (modo===9 && pautaBackground>=0))) metro=Musica.ritmoPorNome(mapa.estilo).metro || "4/4"
                         var h
                         if(modo===5 || modo===11) h={barras:[Array(metro==="4/4"?8:6).fill(Musica.acorde("C"))]}
                         else {
@@ -390,7 +394,7 @@ MuseScore {
                             h=harm[metro]
                             if(!cifrasLidas){inserir=inserir.concat(h.inserir);avisos=avisos.concat(h.avisos);cifrasLidas=true}
                         }
-                        var plano=preparar(modo,padrao,false,h,false,ritmo,{pauta:c.pauta,id:c.id,bateria:c.bateria,limitesSoli:extensoesSoli(cel,r,cols),de:r.de,ate:r.ate})
+                        var plano=preparar(modo,padrao,false,h,false,ritmo,{metro:metro,pauta:c.pauta,id:c.id,bateria:c.bateria,limitesSoli:extensoesSoli(cel,r,cols),de:r.de,ate:r.ate})
                         barras=plano.barras;contagem+=plano.ataques
                         if(plano.ajustes.length){
                             var avisoOitava=(cel.grupo || c.nome)+" · oitava ajustada nos compassos "+plano.ajustes.join(", ")+"."
@@ -500,7 +504,7 @@ MuseScore {
                 TextField {id:campo;Layout.fillWidth:true;placeholderText:"Ou cole o caminho do JSON";Accessible.name:"Caminho do mapa JSON";onAccepted:abrirCaminho(text)}
                 Button {text:"Abrir";enabled:campo.text.trim().length>0;onClicked:abrirCaminho(campo.text)}
             }
-            CheckBox {id:ajustarRegistro;checked:true;text:"Permitir ajuste de oitava no soli quando necessário";onToggled:if(mapa) processar(false)}
+            CheckBox {id:ajustarRegistro;checked:true;text:"Permitir ajuste de oitava nas linhas e nos soli";onToggled:if(mapa) processar(false)}
             Button {id:botaoAplicar;enabled:pronto;text:"Aplicar à partitura";onClicked:processar(true)}
             Label {visible:!!mapa;text:mapa ? mapa.titulo+" · "+mapa.modelo : "";font.bold:true;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#273844"}
             Label {text:aviso;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#273844"}

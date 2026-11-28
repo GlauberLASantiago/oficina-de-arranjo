@@ -2,7 +2,7 @@
 
 [Abra o editor de mapas](https://glauberlasantiago.github.io/oficina-de-arranjo/).
 
-Escolha uma formação, indique o número de compassos e carregue a grade. Cada célula define uma técnica e um padrão para um instrumento em um trecho. Os modelos iniciais são em 4/4. Há levadas específicas em 3/4 e 6/8 para baixo e bateria. As indicações de caráter, dinâmica e andamento são anotações de planejamento.
+Escolha uma formação, indique o número de compassos e carregue a grade. Cada célula define uma técnica e um padrão para um instrumento em um trecho. Em **1.4 Estilo musical**, escolha a levada de baixo e bateria e a fórmula de compasso correspondente à partitura. A grade identifica a levada nas células de acompanhamento. Em **Editar célula**, marque **Usar padrão próprio nesta célula** para escolher uma exceção. Mapas anteriores continuam usando seus padrões individuais até você escolher um estilo. As indicações de caráter, dinâmica e andamento são anotações de planejamento.
 
 Na configuração padrão, a voz 1 da primeira pauta fornece a melodia e a mesma pauta fornece as cifras. Em MelS4, a voz 1 do naipe toca a melodia em som real e as demais harmonizam abaixo dela, no mesmo ritmo. Uma segunda pauta melódica opcional fornece a voz 1 para os backgrounds melódicos, inclusive nos trechos em pausa. Quando ela está ausente, a Oficina gera o background. Reserve as pautas de origem e atribua os instrumentos de destino às células do mapa.
 

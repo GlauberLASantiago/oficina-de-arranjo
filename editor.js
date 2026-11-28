@@ -7,7 +7,7 @@ function nome(m){return m>=20?tecnicasMapa[m-20].codigo+" · "+tecnicasMapa[m-20
 function modelo(i,n,anterior){
  const p=montarModelo(i,n,[],-1);
  p.colunas.forEach(c=>c.uid=uid());
- return {...p,formato:"oficina-de-arranjo",versao:1,projeto:uid(),titulo:anterior?.titulo||"Meu arranjo",modelo:modelosMapa[i].nome,compassos:n,melodia:anterior?.melodia??0,harmonia:anterior?.harmonia??0,voz:anterior?.voz??1,fonte:anterior?.fonte??0,cifras:anterior?.cifras||"",gravar:anterior?.gravar??true,aplicar:{secao:-1,instrumento:-1}};
+ return {...p,estilo:anterior?.estilo||"",formato:"oficina-de-arranjo",versao:1,projeto:uid(),titulo:anterior?.titulo||"Meu arranjo",modelo:modelosMapa[i].nome,compassos:n,melodia:anterior?.melodia??0,harmonia:anterior?.harmonia??0,voz:anterior?.voz??1,fonte:anterior?.fonte??0,cifras:anterior?.cifras||"",gravar:anterior?.gravar??true,aplicar:{secao:-1,instrumento:-1}};
 }
 let d=modelo(0,29),r=0,c=0,pendente=null,tempo;
 function msg(t){el("estado").textContent=t;clearTimeout(tempo);tempo=setTimeout(()=>el("estado").textContent="",8000)}
@@ -19,13 +19,14 @@ function grade(){
  const tab=el("grade");tab.replaceChildren();const tr=tab.createTHead().insertRow();tr.append(criar("th","Instrumento"));
  for(const s of d.trechos){const th=criar("th",s.nome);th.append(criar("small","c. "+s.de+"–"+s.ate));tr.append(th)}
  const corpo=tab.createTBody();d.colunas.forEach((ins,ci)=>{const row=corpo.insertRow();row.append(criar("th",ins.nome));d.trechos.forEach((s,ri)=>{
- const v=cel(ri,ci),b=criar("button",v.modo>=20?tecnicasMapa[v.modo-20].codigo:nome(v.modo));const pat=opcoesDoMapa(v.modo);
+ const v=celulaComEstilo(d,ins,cel(ri,ci)),b=criar("button",v.modo>=20?tecnicasMapa[v.modo-20].codigo:nome(v.modo));const pat=opcoesDoMapa(v.modo);
  if(v.modo>=0)b.append(criar("small",pat.length>1?pat[v.padrao]:tecnicasMapa[v.modo-20]?.nome||pat[0]));
  b.dataset.fam=tecnicasMapa[v.modo-20]?.familia||([4,5,13,14].includes(v.modo)?"base":"");b.setAttribute("aria-pressed",ri===r&&ci===c);b.setAttribute("aria-label",ins.nome+", "+s.nome+", "+nome(v.modo)+", "+pat[v.padrao]);b.onclick=()=>{el("grade").querySelector('[aria-pressed=true]')?.setAttribute("aria-pressed","false");b.setAttribute("aria-pressed","true");r=ri;c=ci;inspetor();if(innerWidth<851)el("inspetor").scrollIntoView({block:"center"})};row.insertCell().append(b);
  })})
 }
 function inspetor(){const v=cel(r,c),inst=d.colunas[c],t=tecnicasMapa[v.modo-20];el("alvo").textContent=inst.nome+" / "+d.trechos[r].nome;
- lista("tecnica",modosDaPauta(inst.bateria).map(k=>[k,nome(k)]),v.modo);const op=opcoesDoMapa(v.modo);lista("padrao",op.map((n,i)=>[i,n]),v.padrao);el("rotPadrao").hidden=op.length<=1;el("rotGrupo").hidden=!(t?.vozes>1);el("grupo").value=v.grupo||"";el("nota").value=v.nota||"";el("ajuda").textContent=t?.vozes>1?"A voz 1 é a mais aguda. Use o mesmo nome de naipe nas células que formam o soli.":ajudaCamadas[v.modo]|| (v.modo===-1?"A escrita existente será preservada.":v.modo===-2?"A voz 1 receberá pausas neste trecho.":"A técnica escolhida será escrita na voz 1 da pauta de destino.");
+ const herda=!!d.estilo && modoDaBase(inst,v)>=0;el("rotProprio").hidden=!herda;el("proprio").checked=!!v.estiloProprio;
+ lista("tecnica",modosDaPauta(inst.bateria).map(k=>[k,nome(k)]),v.modo);const op=opcoesDoMapa(v.modo);lista("padrao",op.map((n,i)=>[i,n]),v.padrao);el("rotPadrao").hidden=op.length<=1 || (herda && !v.estiloProprio);el("rotGrupo").hidden=!(t?.vozes>1);el("grupo").value=v.grupo||"";el("nota").value=v.nota||"";el("ajuda").textContent=herda && !v.estiloProprio?"Esta célula usa a levada "+d.estilo+".":t?.vozes>1?"A voz 1 é a mais aguda. Use o mesmo nome de naipe nas células que formam o soli.":ajudaCamadas[v.modo]|| (v.modo===-1?"A escrita existente será preservada.":v.modo===-2?"A voz 1 receberá pausas neste trecho.":"A técnica escolhida será escrita na voz 1 da pauta de destino.");
 }
 function atualizar(v){d.trechos[r].celulas[c]={...cel(r,c),...v};salvar();grade();inspetor()}
 function campo(parent,tipo,valor,texto,fn){const l=criar("label",texto),i=criar("input");i.type=tipo;i.value=valor;if(tipo==="number")i.min="0";i.onchange=()=>fn(tipo==="number"?i.valueAsNumber:i.value);l.append(i);parent.append(l);return i}
@@ -36,7 +37,9 @@ function registros(){
  d.trechos.forEach((v,i)=>{const box=criar("div");box.className="registro";for(const [k,t] of [["nome","Nome"],["de","Do"],["ate","Até"],["Caráter","Caráter"],["Dinâmica","Dinâmica"],["Levada / andamento","Levada"]])campo(box,["de","ate"].includes(k)?"number":"text",v[k]??"",t,x=>{v[k]=x;salvar();tela()});if(d.trechos.length>1)remover(box,"Retirar "+v.nome,()=>{d.trechos.splice(i,1);r=0;d.aplicar={secao:-1,instrumento:-1}});sec.append(box)})
 }
 function escopo(){lista("escopo",[[-1,"Mapa inteiro"],...d.trechos.map((s,i)=>[i,s.nome+" · c. "+s.de+"–"+s.ate])],d.aplicar.secao);lista("umInst",[[-1,"Todos os instrumentos"],...d.colunas.map((s,i)=>[i,s.nome])],d.aplicar.instrumento);el("umInst").disabled=d.aplicar.secao<0}
-function tela(){d.aplicar??={secao:-1,instrumento:-1};el("titulo").value=d.titulo;el("compassos").value=d.compassos;lista("modelo",modelosMapa.map((m,i)=>[i,m.nome]),Math.max(0,modelosMapa.findIndex(m=>m.nome===d.modelo)));
+el("estilo").onchange=e=>{d.estilo=e.target.value;salvar();grade();inspetor();som()};
+el("proprio").onchange=e=>atualizar({estiloProprio:e.target.checked});
+function tela(){lista("estilo",[["","Usar os padrões individuais do mapa"],...ritmos.map(v=>[v.nome,v.nome+" ("+(v.metro||"4/4")+")"])],d.estilo||"");d.aplicar??={secao:-1,instrumento:-1};el("titulo").value=d.titulo;el("compassos").value=d.compassos;lista("modelo",modelosMapa.map((m,i)=>[i,m.nome]),Math.max(0,modelosMapa.findIndex(m=>m.nome===d.modelo)));
  for(const k of ["melodia","harmonia"])el(k).value=d[k]+1;el("voz").value=d.voz;el("fonte").selectedIndex=d.fonte;el("cifras").value=d.cifras;el("gravar").checked=d.gravar;el("manual").hidden=!d.fonte;
  el("resumo").textContent=d.modelo+" · "+d.colunas.length+" instrumentos · "+d.trechos.length+" trechos";grade();inspetor();registros();escopo()}
 function modal(t,fn){el("dt").textContent=t;el("df").replaceChildren();pendente=fn;el("dlg").showModal();return el("df")}
