@@ -1077,7 +1077,7 @@ function opcoesTecnica(t){
     if(t.codigo.endsWith("SO")) return ["Oitava acima","Oitava abaixo","Linha de referência"]
     return [t.codigo.endsWith("SD") ? "Ao uníssono com o outro instrumento" : "Escrita da técnica"]
 }
-function eventosTecnica(t,opcao,grade,solo,memoria,bateria,baixo,polifonico) {
+function eventosTecnica(t,opcao,grade,solo,memoria,bateria,baixo,polifonico,usarBackground) {
     var eventos=[],tam=grade.length,base=t.familia==="base",nivel=["BRSS","BRPA","BRMA","BRSA"].indexOf(t.codigo)
     function emitir(s,d,p,notacao){eventos.push({s:s,d:d,p:p,tpc:notacao})}
     function tocar(s,d,alto,tpc){
@@ -1085,7 +1085,7 @@ function eventosTecnica(t,opcao,grade,solo,memoria,bateria,baixo,polifonico) {
         if(t.vozes>1) {
             var bloco
             // Experimente a posição fechada e depois a aberta antes de transportar o naipe.
-            var oitavas=[0,12,-12,24,-24], ultimoErro
+            var oitavas=t.familia==="mel" || usarBackground ? [0] : [0,12,-12,24,-24], ultimoErro
             for(var j=0;j<oitavas.length && !bloco;j++){
                 var teto=alto+oitavas[j]
                 if(memoria.naipe && (teto<memoria.limites[0][0] || teto>memoria.limites[0][1])) continue
@@ -1100,7 +1100,7 @@ function eventosTecnica(t,opcao,grade,solo,memoria,bateria,baixo,polifonico) {
         } else if(t.codigo.endsWith("SO")) p=[alto+([12,-12,0][opcao])]
         emitir(s,d,p,grafia)
     }
-    if(t.familia==="mel") {
+    if(t.familia==="mel" || usarBackground) {
         solo.forEach(function(e){tocar(e.s,e.d,e.p[0],e.tpc[0])});return eventos
     }
     for(var s=0;s<tam;s++){
