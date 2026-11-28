@@ -1,5 +1,4 @@
 import QtQuick
-import Qt.labs.platform 1.1 as Platform
 import QtQuick.Controls
 import QtQuick.Layouts
 import MuseScore 3.0
@@ -9,7 +8,7 @@ MuseScore {
     id: oficina
     title: "Oficina de Arranjo"
     description: "Importe o mapa da Oficina de Arranjo e escreva os instrumentos na partitura."
-    version: "4.0"
+    version: "4.0.1"
     categoryCode: "composing-arranging-tools"
     pluginType: "dialog"
     requiresScore: true
@@ -435,15 +434,41 @@ MuseScore {
         executarMapa(aplicar,escopo.secao,escopo.instrumento)
     }
     TextEdit {id:arquivo;visible:false;textFormat:TextEdit.PlainText}
-    Platform.FileDialog {id:seletor;title:"Abrir mapa de arranjo";nameFilters:["Mapas de arranjo (*.json)"];onAccepted:abrirMapa(file)}
+    function abrirCaminho(valor){
+        var caminho=String(valor).trim().replace(/^"(.*)"$/,"$1").replace(/\\/g,"/")
+        if(!caminho) {aviso="Selecione ou cole o caminho do JSON.";return}
+        if(caminho.indexOf("file:")!==0){
+            var url=caminho.split("/").map(function(p,i){return i===0 && /^[A-Za-z]:$/.test(p)?p:encodeURIComponent(p)}).join("/")
+            caminho=/^[A-Za-z]:\//.test(caminho) ? "file:///"+url : caminho.startsWith("/") ? (caminho.startsWith("//")?"file:":"file://")+url : ""
+        }
+        abrirMapa(caminho)
+    }
+    function criarSeletor(){
+        return Qt.createQmlObject('import Muse.UiComponents; FilePickerModel {}',oficina,"SeletorDeMapas")
+    }
+    function procurar(){
+        var seletor
+        try {
+            seletor=criarSeletor()
+            seletor.title="Abrir mapa de arranjo"
+            seletor.filter=["Mapas de arranjo (*.json)"]
+            var nome=seletor.selectFile()
+            if(nome){campo.text=nome;abrirCaminho(nome)}
+        } catch(err) {aviso="Cole o caminho do arquivo JSON no campo e clique em Abrir."}
+        finally {if(seletor) seletor.destroy()}
+    }
     Rectangle {anchors.fill:parent;color:"#f8f6f0"}
     ScrollView {id:painel;anchors.fill:parent;contentWidth:availableWidth
         ColumnLayout {width:painel.availableWidth-40;x:20;spacing:10
             Label {text:"Importar mapa de arranjo";font.pixelSize:24;font.bold:true;color:"#204f50";topPadding:16}
             Label {text:"Abra a partitura que contém a melodia e as cifras. Selecione o JSON do site e confira a prévia antes de escrever.";Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#273844"}
             RowLayout {
-                Button {text:"Abrir mapa JSON…";onClicked:seletor.open()}
+                Button {text:"Escolher mapa JSON…";onClicked:procurar()}
                 Button {text:"Abrir editor no site";onClicked:Qt.openUrlExternally("https://glauberlasantiago.github.io/oficina-de-arranjo/")}
+            }
+            RowLayout {Layout.fillWidth:true
+                TextField {id:campo;Layout.fillWidth:true;placeholderText:"Ou cole o caminho do JSON";Accessible.name:"Caminho do mapa JSON";onAccepted:abrirCaminho(text)}
+                Button {text:"Abrir";enabled:campo.text.trim().length>0;onClicked:abrirCaminho(campo.text)}
             }
             Label {visible:!!mapa;text:mapa ? mapa.titulo+" · "+mapa.modelo : "";font.bold:true;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#273844"}
             Label {text:aviso;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#273844"}
