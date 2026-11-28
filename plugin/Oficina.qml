@@ -8,13 +8,13 @@ MuseScore {
     id: oficina
     title: "Oficina de Arranjo"
     description: "Importe o mapa da Oficina de Arranjo e escreva os instrumentos na partitura."
-    version: "4.1.0"
+    version: "4.1.1"
     categoryCode: "composing-arranging-tools"
     pluginType: "dialog"
     requiresScore: true
 
     width: 540
-    height: 355
+    height: 470
     property var mapa: null
     property var destinos: []
     property int pautaBackground: -1
@@ -155,7 +155,8 @@ MuseScore {
         var parteAlvo=!conjunto && dest===0 ? parteDaPauta(staffDestino) : null
         if(parteAlvo && parteAlvo.hasDrumStaff !== (modo===5 || !!(celula && celula.bateria)))
             throw Error("Confira o destino. A bateria usa pauta de percussão e as linhas melódicas usam pauta de notas.")
-        var comp=curScore.firstMeasure, plano=[], ataques=0, temFonte=false, memoria={ultima:67,frase:0,sobMelodia:conjunto,naipe:false}
+        var compassosAjustados=[]
+        var comp=curScore.firstMeasure, plano=[], ataques=0, temFonte=false, memoria={permitirOitava:ajustarRegistro.checked,ultima:67,frase:0,sobMelodia:conjunto,naipe:false}
         if(celula && celula.limitesSoli){memoria.naipe=true;memoria.limites=celula.limitesSoli}
         for(var n=1;n<=ultimo;n++,comp=comp.nextMeasure) {
             if(n<primeiro) continue
@@ -181,6 +182,7 @@ MuseScore {
                 }
             }
             var i=n-primeiro, atual=acordes[i%acordes.length], seguinte=acordes[Math.min(i+1,acordes.length-1)][0]
+            memoria.oitavaAjustada=false
             var eventos
             try {
                 if(modo===9 && usarBackground) eventos=solo
@@ -206,12 +208,13 @@ MuseScore {
                 if((lerLinha || modo===11) && ev.p.some(function(p,i){return p<limitesNotas[i][0] || p>limitesNotas[i][1]})) throw Error("Compasso "+n+": a linha escrita está fora da extensão de "+id+". Confira o registro da fonte ou o instrumento.")
                 ev.p=Musica.ajustarOitava(ev.p,limitesNotas)
             }
+            if(memoria.oitavaAjustada) compassosAjustados.push(n)
             ataques+=eventos.length
             plano.push({substituir:substituir,inicio:inicio,eventos:eventos,tamanho:tamanho,swing:ritmo && ritmo.swing})
         }
         if((modo===0 || modo===3 || modo===9) && !temFonte && !celula) throw Error("Escolha uma voz de origem que contenha a melodia.")
         if(!ataques && !conjunto && !celula) throw Error("O trecho não tem espaço para este padrão. Para o contracanto, escolha uma pausa de pelo menos uma colcheia.")
-        return {barras:plano,ataques:ataques,alvo:alvo}
+        return {barras:plano,ataques:ataques,alvo:alvo,ajustes:compassosAjustados}
     }
     function escrever(compassos,trilha,linha,reutilizar) {
         var c=curScore.newCursor()
@@ -389,6 +392,10 @@ MuseScore {
                         }
                         var plano=preparar(modo,padrao,false,h,false,ritmo,{pauta:c.pauta,id:c.id,bateria:c.bateria,limitesSoli:extensoesSoli(cel,r,cols),de:r.de,ate:r.ate})
                         barras=plano.barras;contagem+=plano.ataques
+                        if(plano.ajustes.length){
+                            var avisoOitava=(cel.grupo || c.nome)+" · oitava ajustada nos compassos "+plano.ajustes.join(", ")+"."
+                            if(avisos.indexOf(avisoOitava)<0) avisos.push(avisoOitava)
+                        }
                     }
                     planos.push({col:k,barras:barras})
                 }
@@ -412,7 +419,7 @@ MuseScore {
             curScore.setMetaTag("oficinaWebV1",JSON.stringify({projeto:mapa.projeto,colunas:cols,segundaGerada:pautaBackground<0 && curScore.nstaves>1 ? idDaPauta(1) : ""}))
             curScore.endCmd();iniciou=false;destinos=cols
             aviso=(parcial ? "Trecho refeito. " : "Mapa aplicado. ")+resumo+" Ctrl+Z desfaz a geração inteira."+relato
-        } catch(err){if(iniciou) curScore.endCmd(true);aviso=local+" · "+String(err.message || err)}
+        } catch(err){if(iniciou) curScore.endCmd(true);if(!aplicar) pronto=false;aviso="Revise o mapa: "+local+" · "+String(err.message || err)}
     }
 
 
@@ -493,10 +500,11 @@ MuseScore {
                 TextField {id:campo;Layout.fillWidth:true;placeholderText:"Ou cole o caminho do JSON";Accessible.name:"Caminho do mapa JSON";onAccepted:abrirCaminho(text)}
                 Button {text:"Abrir";enabled:campo.text.trim().length>0;onClicked:abrirCaminho(campo.text)}
             }
+            CheckBox {id:ajustarRegistro;checked:true;text:"Permitir ajuste de oitava no soli quando necessário";onToggled:if(mapa) processar(false)}
+            Button {id:botaoAplicar;enabled:pronto;text:"Aplicar à partitura";onClicked:processar(true)}
             Label {visible:!!mapa;text:mapa ? mapa.titulo+" · "+mapa.modelo : "";font.bold:true;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#273844"}
             Label {text:aviso;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#273844"}
             Label {visible:!!mapa;text:destinos.map(function(c){return c.nome+" ("+(c.pauta<0?"nova pauta":"pauta "+(c.pauta+1))+")"}).join(" · ");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#43535b"}
-            Button {enabled:pronto;text:"Aplicar à partitura";onClicked:processar(true)}
         }
     }
 }

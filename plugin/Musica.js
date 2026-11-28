@@ -1085,7 +1085,8 @@ function eventosTecnica(t,opcao,grade,solo,memoria,bateria,baixo,polifonico,usar
         if(t.vozes>1) {
             var bloco
             // Experimente a posição fechada e depois a aberta antes de transportar o naipe.
-            var oitavas=t.familia==="mel" || usarBackground ? [0] : [0,12,-12,24,-24], ultimoErro
+            var linhaEscrita=t.familia==="mel" || usarBackground
+            var oitavas=linhaEscrita && !memoria.permitirOitava ? [0] : [0,12,-12,24,-24], ultimoErro
             for(var j=0;j<oitavas.length && !bloco;j++){
                 var teto=alto+oitavas[j]
                 if(memoria.naipe && (teto<memoria.limites[0][0] || teto>memoria.limites[0][1])) continue
@@ -1095,6 +1096,7 @@ function eventosTecnica(t,opcao,grade,solo,memoria,bateria,baixo,polifonico,usar
                 }
             }
             if(!bloco) throw ultimoErro || Error("A voz superior não cabe no registro do naipe.")
+            if(linhaEscrita && bloco[t.vozes-1]!==alto) memoria.oitavaAjustada=true
             var v=bloco[t.vozes-1-opcao]
             p=[v];grafia=[opcao===0?tpc:a.grafia[v%12]]
         } else if(t.codigo.endsWith("SO")) p=[alto+([12,-12,0][opcao])]
