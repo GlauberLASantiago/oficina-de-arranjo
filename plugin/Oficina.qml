@@ -8,7 +8,7 @@ MuseScore {
     id: oficina
     title: "Oficina de Arranjo"
     description: "Importe o mapa da Oficina de Arranjo e escreva os instrumentos na partitura."
-    version: "4.2.3"
+    version: "4.2.4"
     categoryCode: "composing-arranging-tools"
     pluginType: "dialog"
     requiresScore: true
@@ -432,9 +432,21 @@ MuseScore {
                 if(dest>=0) escrever(planos[j].barras,dest*4,-1,true)
             }
             curScore.setMetaTag("oficinaWebV1",JSON.stringify({projeto:mapa.projeto,colunas:cols,segundaGerada:pautaBackground<0 && curScore.nstaves>1 ? idDaPauta(1) : ""}))
-            curScore.doLayout(fraction(0,1),fraction(-1,1))
             curScore.endCmd();iniciou=false;destinos=cols
-            aviso=(parcial ? "Trecho refeito. " : "Mapa aplicado. ")+resumo+" Ctrl+Z desfaz a geração inteira."+relato
+            for(var agrupamento=0;agrupamento<planos.length;agrupamento++){
+                var planoRitmico=planos[agrupamento], pautaRitmica=cols[planoRitmico.col].pauta
+                if(pautaRitmica<0) continue
+                var barrasRitmicas=planoRitmico.barras
+                if(!barrasRitmicas.length) continue
+                var finalRitmico=barrasRitmicas[barrasRitmicas.length-1]
+                if(!curScore.selection.selectRange(barrasRitmicas[0].inicio,
+                    finalRitmico.inicio+finalRitmico.tamanho*division/2,pautaRitmica,pautaRitmica+1))
+                    throw Error("Não foi possível selecionar o trecho para reagrupar ritmos.")
+                cmd("reset-groupings")
+            }
+            curScore.selection.clear()
+            curScore.doLayout(fraction(0,1),fraction(-1,1))
+            aviso=(parcial ? "Trecho refeito. " : "Mapa aplicado. ")+resumo+" Ritmos reagrupados. Ctrl+Z desfaz as alterações em etapas."+relato
         } catch(err){if(iniciou) curScore.endCmd(true);if(!aplicar) pronto=false;aviso="Revise o mapa: "+local+" · "+String(err.message || err)}
     }
 
