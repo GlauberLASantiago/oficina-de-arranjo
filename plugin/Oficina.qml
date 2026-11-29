@@ -8,7 +8,7 @@ MuseScore {
     id: oficina
     title: "Oficina de Arranjo"
     description: "Importe o mapa da Oficina de Arranjo e escreva os instrumentos na partitura."
-    version: "4.2.2"
+    version: "4.2.3"
     categoryCode: "composing-arranging-tools"
     pluginType: "dialog"
     requiresScore: true
@@ -432,6 +432,7 @@ MuseScore {
                 if(dest>=0) escrever(planos[j].barras,dest*4,-1,true)
             }
             curScore.setMetaTag("oficinaWebV1",JSON.stringify({projeto:mapa.projeto,colunas:cols,segundaGerada:pautaBackground<0 && curScore.nstaves>1 ? idDaPauta(1) : ""}))
+            curScore.doLayout(fraction(0,1),fraction(-1,1))
             curScore.endCmd();iniciou=false;destinos=cols
             aviso=(parcial ? "Trecho refeito. " : "Mapa aplicado. ")+resumo+" Ctrl+Z desfaz a geração inteira."+relato
         } catch(err){if(iniciou) curScore.endCmd(true);if(!aplicar) pronto=false;aviso="Revise o mapa: "+local+" · "+String(err.message || err)}
