@@ -3,7 +3,7 @@
 const el=id=>document.getElementById(id), uid=()=>crypto.randomUUID(), chave="oficina.arranjo.mapa.v1";
 const criar=(tag,txt)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e};
 function lista(id,pares,valor){const e=typeof id==="string"?el(id):id;e.replaceChildren(...pares.map(([v,n])=>new Option(n,v)));e.value=String(valor)}
-function nome(m){return m>=20?tecnicasMapa[m-20].codigo+" · "+tecnicasMapa[m-20].nome:({"-1":"Manter escrita","-2":"Fazer pausa",9:"Background melódico",11:"Melodia em solo",12:"Melodia em soli",13:"Ritmo automático · baixo",14:"Ritmo automático · bateria"})[m]||modos[m]}
+function nome(m){return m>=20?tecnicasMapa[m-20].codigo+" · "+tecnicasMapa[m-20].nome:({"-1":"Manter escrita","-2":"Fazer pausa",9:"Background melódico",11:"Melodia em solo",12:"Melodia em soli",13:"Ritmo automático · baixo",14:"Ritmo automático · bateria",15:"Acordes de piano/guitarra · conforme estilo",16:"Acordes de piano/guitarra · GL Groove Lab"})[m]||modos[m]}
 function modelo(i,n,anterior){
  const p=montarModelo(i,n,[],-1);
  p.colunas.forEach(c=>c.uid=uid());

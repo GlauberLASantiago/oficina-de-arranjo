@@ -8,7 +8,7 @@ MuseScore {
     id: oficina
     title: "Oficina de Arranjo"
     description: "Importe o mapa da Oficina de Arranjo e escreva os instrumentos na partitura."
-    version: "4.2.4"
+    version: "4.3.0"
     categoryCode: "composing-arranging-tools"
     pluginType: "dialog"
     requiresScore: true
@@ -58,7 +58,7 @@ MuseScore {
     function lerMetro(m,esperado,n) {
         var metro=m.timesigNominal.numerator+"/"+m.timesigNominal.denominator
         var tamanho=m.ticks.ticks/(division/2)
-        if(metro!==esperado || tamanho<=0 || tamanho>(esperado==="4/4"?8:6))
+        if(metro!==esperado || tamanho<=0 || tamanho>Musica.tamanhoMetro(esperado))
             throw Error("O padrão é em "+esperado+". Confira a fórmula e a duração do compasso "+n+".")
         return tamanho
     }
@@ -124,7 +124,7 @@ MuseScore {
                 }
                 grade.push(vigente)
             }
-            while(grade.length<(esperado==="4/4"?8:6)) grade.push(vigente)
+            while(grade.length<Musica.tamanhoMetro(esperado)) grade.push(vigente)
             barras.push(grade)
         }
         return {barras:barras,inserir:inserir,avisos:avisos}
@@ -164,7 +164,7 @@ MuseScore {
             var inicio=comp.tick.ticks, unidade=division/2
             var tamanho=lerMetro(comp,celula.metro,n)
             var substituir=false, grade=[], solo=[]
-            for(var k=0;k<(celula.metro==="4/4"?8:6);k++) grade.push({ocupado:false,ataque:false,altura:0})
+            for(var k=0;k<Musica.tamanhoMetro(celula.metro);k++) grade.push({ocupado:false,ataque:false,altura:0})
             for(var seg=comp.firstSegment;seg;seg=seg.nextInMeasure) {
                 var el=seg.elementAt(fonte)
                 if((modo===0 || modo===3 || modo===9 || modo===11 || modo===12 || lerLinha || conjunto) && el && el.type===Element.CHORD) {
@@ -186,7 +186,8 @@ MuseScore {
             memoria.oitavaAjustada=false
             var eventos
             try {
-                if(modo===9 && usarBackground) eventos=solo
+                if(modo===15 || modo===16) eventos=Musica.acompanhamentoAcordes(tipo,atual,i,celula.id,memoria,modo===15?ritmo:null)
+                else if(modo===9 && usarBackground) eventos=solo
                 else if(tecnica) eventos=Musica.eventosTecnica(tecnica,tipo,atual,solo,memoria,celula.bateria,
                     /bass|contrabass|tuba/.test(celula.id),/piano|guitar|harp|vibraphone/.test(celula.id),usarBackground)
                 else if(modo===11) eventos=solo
@@ -195,7 +196,7 @@ MuseScore {
                     var numero=tipo-(tipo<2 ? 0 : tipo<5 ? 2 : 5)
                     eventos=Musica.compor(3,tamanhoBloco===2 ? 2 : tamanhoBloco===3 ? 0 : 3,atual,seguinte,grade,0,memoria)
                     eventos.forEach(function(ev){var v=ev.p.length-1-numero;ev.p=[ev.p[v]];ev.tpc=[ev.tpc[v]]})
-                } else eventos=ritmo ? Musica.tocarLevada(modo,ritmo,atual) : Musica.compor(modo,tipo,atual,seguinte,grade,0,memoria)} catch(err) {throw Error("Compasso "+n+": "+err.message)}
+                } else eventos=ritmo ? Musica.tocarLevada(modo,ritmo,atual,i) : Musica.compor(modo,tipo,atual,seguinte,grade,0,memoria)} catch(err) {throw Error("Compasso "+n+": "+err.message)}
             eventos=eventos.filter(function(e){return e.s<tamanho}).map(function(e){return Object.assign({},e,{d:Math.min(e.d,tamanho-e.s)})})
             for(var j=0;j<eventos.length;j++) {
                 if(eventos[j].p.some(function(p){ return p<0 || p>127 })) throw Error("Altura fora do intervalo MIDI no compasso "+n+".")
@@ -386,8 +387,9 @@ MuseScore {
                         }
                         var ritmo=Musica.ritmoDoMenu(cel.modo===13 || cel.modo===14 ? 8 : modo,cel.padrao),metro=ritmo && ritmo.metro || "4/4"
                         if(!ritmo && mapa.estilo && (modo>=20 || modo===11 || (modo===9 && pautaBackground>=0))) metro=Musica.ritmoPorNome(mapa.estilo).metro || "4/4"
+                        if(modo===16) metro=Musica.levadasAcordesGL[padrao].metro
                         var h
-                        if(modo===5 || modo===11) h={barras:[Array(metro==="4/4"?8:6).fill(Musica.acorde("C"))]}
+                        if(modo===5 || modo===11) h={barras:[Array(Musica.tamanhoMetro(metro)).fill(Musica.acorde("C"))]}
                         else {
                             if(!harm[metro]) harm[metro]=cifrasDoTrecho(mapa.harmonia,mapa.fonte===1,metro,r.de,r.ate)
                             h=harm[metro]

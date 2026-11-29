@@ -17,3 +17,10 @@ O arquivo JSON contém a formação, os trechos, as técnicas, as vozes de soli,
 Para revisar, reabra o mesmo JSON no site, altere a técnica e selecione a seção e o instrumento na etapa 3. O importador reconhece os destinos da aplicação anterior pelo identificador do projeto e do instrumento, guardados na partitura. Salve a partitura para manter essa associação. A opção de carregar uma nova formação inicia um novo projeto.
 
 O site é estático. O catálogo e a validação do formato são compartilhados com o plugin em plugin/Musica.js.
+
+    
+## Levadas do Groove Lab e Tropical Drums
+
+A versão 4.3.0 incorpora os 20 desenhos rítmicos de acordes do [GL Groove Lab](https://glauberlasantiago.github.io/gl-maker-groove-lab-maker/) e os 33 padrões de bateria do [Tropical Drums](https://glauberlasantiago.github.io/tropical-drums-gl-maker/). As notas dos acordes são calculadas a partir das cifras da partitura. Os novos baixos usam os ataques do bumbo como referência, alternando fundamental e quinta. A importação atual utiliza as posições rítmicas da bateria. As diferenças de intensidade dos golpes do aplicativo de origem ficam para uma etapa posterior.
+
+O seletor geral possui 165 levadas. Piano e guitarra podem seguir o estilo geral ou usar uma das 20 levadas GL por célula. O ciclo rítmico recomeça no início de cada trecho. Quando um desenho GL ocupa mais compassos do que o número declarado na origem, seu ciclo é ampliado até conter todos os eventos. Ciclos mais curtos são completados com pausas.
