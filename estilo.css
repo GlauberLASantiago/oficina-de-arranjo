@@ -33,3 +33,7 @@ a,summary,aside strong{color:#386641}#estado{background:#386641}
 .fonte-tecnica{font-size:13px;overflow-wrap:anywhere}
 
 .apps-relacionados article{padding:18px;background:#F2E8CF;border:1px solid #A7C957;border-radius:10px}.apps-relacionados h3{line-height:1.6}.apps-relacionados p{line-height:1.75}
+
+#carregar.carga-pendente{background:#BC4749;color:#FFFFFF;border-color:#BC4749;box-shadow:0 0 0 3px #BC474926;font-weight:600}
+#carregar.carga-pendente:hover{background:#9d3638;border-color:#9d3638}
+.estado-carga{font-size:13px;margin:12px 0 5px;color:#386641}

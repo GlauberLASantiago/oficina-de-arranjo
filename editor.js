@@ -67,9 +67,22 @@ function registros(){
 function escopo(){lista("escopo",[[-1,"Mapa inteiro"],...d.trechos.map((s,i)=>[i,s.nome+" · c. "+s.de+"–"+s.ate])],d.aplicar.secao);lista("umInst",[[-1,"Todos os instrumentos"],...d.colunas.map((s,i)=>[i,s.nome])],d.aplicar.instrumento);el("umInst").disabled=d.aplicar.secao<0}
 el("estilo").onchange=e=>{d.estilo=e.target.value;salvar();grade();inspetor();som()};
 el("proprio").onchange=e=>atualizar({estiloProprio:e.target.checked});
+function atualizarEstadoCarga(){
+ const modeloAtual=Math.max(0,modelosMapa.findIndex(m=>m.nome===d.modelo));
+ const pendente=+el("modelo").value!==modeloAtual ||
+     +el("roteiro").value!==(d.ideia??-1) ||
+     el("compassos").valueAsNumber!==d.compassos;
+ el("carregar").classList.toggle("carga-pendente",pendente);
+ el("carregar").textContent=pendente?"Carregar alterações":"Carregar formação";
+ el("estadoCarga").textContent=pendente?
+     "Seleção alterada. Clique em Carregar alterações para atualizar a grade.":
+     "A grade corresponde à formação, à ideia e ao número de compassos selecionados.";
+}
+el("modelo").onchange=atualizarEstadoCarga;
+el("compassos").oninput=atualizarEstadoCarga;
 function tela(){if(!Number.isInteger(d.ideia)||d.ideia<0||d.ideia>=ideiasArranjo.length)d.ideia=-1;lista("roteiro",[[-1,"Mapa em pausa"],...ideiasArranjo.map((v,i)=>[i,v.nome])],d.ideia??-1);descreverRoteiro();numerarInstrumentos(d.colunas);lista("estilo",[["","Usar os padrões individuais do mapa"],...ritmos.map(v=>[v.nome,v.nome+" ("+(v.metro||"4/4")+")"])],d.estilo||"");d.aplicar??={secao:-1,instrumento:-1};el("titulo").value=d.titulo;el("compassos").value=d.compassos;lista("modelo",modelosMapa.map((m,i)=>[i,m.nome]),Math.max(0,modelosMapa.findIndex(m=>m.nome===d.modelo)));
  for(const k of ["melodia","harmonia"])el(k).value=d[k]+1;el("voz").value=d.voz;el("fonte").selectedIndex=d.fonte;el("cifras").value=d.cifras;el("gravar").checked=d.gravar;el("manual").hidden=!d.fonte;
- el("resumo").textContent=d.modelo+(d.ideia>=0?" · "+ideiasArranjo[d.ideia].nome:"")+" · "+d.colunas.length+" instrumentos · "+d.trechos.length+" trechos";grade();inspetor();registros();escopo()}
+ el("resumo").textContent=d.modelo+(d.ideia>=0?" · "+ideiasArranjo[d.ideia].nome:"")+" · "+d.colunas.length+" instrumentos · "+d.trechos.length+" trechos";grade();inspetor();registros();escopo();atualizarEstadoCarga()}
 function modal(t,fn){el("dt").textContent=t;el("df").replaceChildren();pendente=fn;el("dlg").showModal();return el("df")}
 el("dlg").onclose=()=>{if(el("dlg").returnValue==="ok"&&pendente){pendente();salvar();tela()}pendente=null};
 el("novoInst").onclick=()=>{let sel=criar("select");sel.setAttribute("aria-label","Instrumento");lista(sel,Object.entries(instrumentosMapa).map(([k,v])=>[k,v[1]]),"fl");modal("Adicionar instrumento",()=>{const [id,nome]=instrumentosMapa[sel.value];d.colunas.push({uid:uid(),nome,id,bateria:id==="drumset",pauta:-1});c=d.colunas.length-1;d.trechos.forEach(t=>t.celulas[c]={modo:-2,padrao:0})}).append(sel)};
@@ -81,11 +94,11 @@ function descreverRoteiro(){
  el("compassos").disabled=ideia>=0;
  if(ideia>=0)el("compassos").value=48;
 }
-el("roteiro").onchange=descreverRoteiro;
+el("roteiro").onchange=()=>{descreverRoteiro();atualizarEstadoCarga()};
 el("carregar").onclick=()=>{const n=el("compassos").valueAsNumber;if(!Number.isInteger(n)||n<1||n>9999){msg("Informe de 1 a 9999 compassos.");return}if(!confirm("Substituir a grade em edição pela formação selecionada?"))return;d=modelo(+el("modelo").value,n,d,+el("roteiro").value);r=c=0;salvar();tela();som()};
 el("tecnica").onchange=e=>atualizar({modo:+e.target.value,padrao:0});el("padrao").onchange=e=>atualizar({padrao:+e.target.value});for(const k of ["grupo","nota"])el(k).oninput=e=>{d.trechos[r].celulas[c]={...cel(r,c),[k]:e.target.value};salvar()};
 el("escopo").onchange=e=>{d.aplicar={secao:+e.target.value,instrumento:-1};escopo();salvar()};el("umInst").onchange=e=>{d.aplicar.instrumento=+e.target.value;salvar()};
-for(const k of ["melodia","harmonia","voz","titulo","cifras","fonte","gravar","compassos"])el(k).onchange=e=>{const i=e.target;d[k]=k==="gravar"?i.checked:k==="fonte"?i.selectedIndex:k==="titulo"||k==="cifras"?i.value:i.valueAsNumber-(["melodia","harmonia"].includes(k)?1:0);el("manual").hidden=!d.fonte;salvar()};
+for(const k of ["melodia","harmonia","voz","titulo","cifras","fonte","gravar"])el(k).onchange=e=>{const i=e.target;d[k]=k==="gravar"?i.checked:k==="fonte"?i.selectedIndex:k==="titulo"||k==="cifras"?i.value:i.valueAsNumber-(["melodia","harmonia"].includes(k)?1:0);el("manual").hidden=!d.fonte;salvar()};
 el("som").onchange=()=>{localStorage.setItem("edutec.efeitos",el("som").checked);som()};
 function exportar(){try{verificarMapa(d);const u=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}));const a=criar("a");a.href=u;a.download=(d.titulo.replace(/[^\p{L}\p{N} -]/gu,"").trim()||"mapa")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);salvar();som();msg("Mapa exportado. Abra o JSON no plugin do MuseScore.")}catch(err){msg(err.message)}}
 el("exportar").onclick=el("exportarFim").onclick=exportar;el("abrir").onclick=()=>el("arquivo").click();el("arquivo").onchange=async e=>{try{const f=e.target.files[0];if(!f)return;const novo=verificarMapa(JSON.parse((await f.text()).replace(/^\uFEFF/,"")));if(!confirm("Abrir este mapa no lugar do rascunho atual?"))return;d=novo;r=c=0;salvar();tela();msg("Mapa aberto.")}catch(err){msg("Não foi possível abrir o mapa. "+err.message)}finally{e.target.value=""}};
