@@ -20,3 +20,7 @@ a,summary,aside strong{color:#386641}#estado{background:#386641}
 .acoes-celula{display:flex;gap:8px;flex-wrap:wrap}
 .acoes-celula button{flex:1;min-width:90px}
 @media(max-width:850px){main{margin:10px auto}.acoes-celula{grid-column:1/-1}}
+
+.rodape{max-width:min(1700px,96vw);margin:0 auto 24px;padding:22px 4vw;background:#386641;color:#FFFFFF;border-radius:14px;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+.rodape p{color:#FFFFFF;margin:0 0 10px}.rodape p:last-child{margin-bottom:0}
+.rodape a{color:#FFFFFF}.rodape a:hover{color:#F2E8CF}
