@@ -4,11 +4,11 @@ const el=id=>document.getElementById(id), uid=()=>crypto.randomUUID(), chave="of
 const criar=(tag,txt)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e};
 function lista(id,pares,valor){const e=typeof id==="string"?el(id):id;e.replaceChildren(...pares.map(([v,n])=>new Option(n,v)));e.value=String(valor)}
 function nome(m){return m>=20?tecnicasMapa[m-20].codigo+" · "+tecnicasMapa[m-20].nome:({"-1":"Manter escrita","-2":"Fazer pausa",9:"Background melódico",11:"Melodia em solo",12:"Melodia em soli",13:"Ritmo automático · baixo",14:"Ritmo automático · bateria",15:"Acordes de piano/guitarra · conforme estilo",16:"Acordes de piano/guitarra · GL Groove Lab"})[m]||modos[m]}
-function modelo(i,n,anterior){
- const p=montarModelo(i,n,[],-1);
+function modelo(i,n,anterior,ideia=-1){
+ const p=ideia>=0?montarRoteiro(i,ideia):montarModelo(i,n,[],-1);
  p.colunas.forEach(c=>c.uid=uid());
- p.trechos.forEach(t=>p.colunas.forEach((_,i)=>t.celulas[i]={modo:-2,padrao:0}));
- return {...p,estilo:anterior?.estilo||"",formato:"oficina-de-arranjo",versao:1,projeto:uid(),titulo:anterior?.titulo||"Meu arranjo",modelo:modelosMapa[i].nome,compassos:n,melodia:anterior?.melodia??0,harmonia:anterior?.harmonia??0,voz:anterior?.voz??1,fonte:anterior?.fonte??0,cifras:anterior?.cifras||"",gravar:anterior?.gravar??true,aplicar:{secao:-1,instrumento:-1}};
+ if(ideia<0)p.trechos.forEach(t=>p.colunas.forEach((_,i)=>t.celulas[i]={modo:-2,padrao:0}));
+ return {...p,ideia:ideia,estilo:ideia>=0 && anterior?.estilo && (ritmoPorNome(anterior.estilo)?.metro||"4/4")!=="4/4"?"":anterior?.estilo||"",formato:"oficina-de-arranjo",versao:1,projeto:uid(),titulo:anterior?.titulo||"Meu arranjo",modelo:modelosMapa[i].nome,compassos:n,melodia:anterior?.melodia??0,harmonia:anterior?.harmonia??0,voz:anterior?.voz??1,fonte:anterior?.fonte??0,cifras:anterior?.cifras||"",gravar:anterior?.gravar??true,aplicar:{secao:-1,instrumento:-1}};
 }
 let d=modelo(0,29),r=0,c=0,pendente=null,tempo,copiada=null;
 function msg(t){el("estado").textContent=t;clearTimeout(tempo);tempo=setTimeout(()=>el("estado").textContent="",8000)}
@@ -54,7 +54,7 @@ el("grade").addEventListener("keydown",e=>{
 el("limparMapa").onclick=()=>{
  if(!confirm("Colocar todas as células em Fazer pausa e apagar suas anotações?"))return;
  d.trechos.forEach(t=>d.colunas.forEach((_,i)=>t.celulas[i]={modo:-2,padrao:0}));
- d.aplicar={secao:-1,instrumento:-1};salvar();tela();som();msg("Mapa limpo. Todas as células estão em Fazer pausa.");
+ d.ideia=-1;d.aplicar={secao:-1,instrumento:-1};salvar();tela();som();msg("Mapa limpo. Todas as células estão em Fazer pausa.");
 };
 function atualizar(v){d.trechos[r].celulas[c]={...cel(r,c),...v};salvar();grade();inspetor()}
 function campo(parent,tipo,valor,texto,fn){const l=criar("label",texto),i=criar("input");i.type=tipo;i.value=valor;if(tipo==="number")i.min="0";i.onchange=()=>fn(tipo==="number"?i.valueAsNumber:i.value);l.append(i);parent.append(l);return i}
@@ -67,15 +67,22 @@ function registros(){
 function escopo(){lista("escopo",[[-1,"Mapa inteiro"],...d.trechos.map((s,i)=>[i,s.nome+" · c. "+s.de+"–"+s.ate])],d.aplicar.secao);lista("umInst",[[-1,"Todos os instrumentos"],...d.colunas.map((s,i)=>[i,s.nome])],d.aplicar.instrumento);el("umInst").disabled=d.aplicar.secao<0}
 el("estilo").onchange=e=>{d.estilo=e.target.value;salvar();grade();inspetor();som()};
 el("proprio").onchange=e=>atualizar({estiloProprio:e.target.checked});
-function tela(){numerarInstrumentos(d.colunas);lista("estilo",[["","Usar os padrões individuais do mapa"],...ritmos.map(v=>[v.nome,v.nome+" ("+(v.metro||"4/4")+")"])],d.estilo||"");d.aplicar??={secao:-1,instrumento:-1};el("titulo").value=d.titulo;el("compassos").value=d.compassos;lista("modelo",modelosMapa.map((m,i)=>[i,m.nome]),Math.max(0,modelosMapa.findIndex(m=>m.nome===d.modelo)));
+function tela(){if(!Number.isInteger(d.ideia)||d.ideia<0||d.ideia>=ideiasArranjo.length)d.ideia=-1;lista("roteiro",[[-1,"Mapa em pausa"],...ideiasArranjo.map((v,i)=>[i,v.nome])],d.ideia??-1);descreverRoteiro();numerarInstrumentos(d.colunas);lista("estilo",[["","Usar os padrões individuais do mapa"],...ritmos.map(v=>[v.nome,v.nome+" ("+(v.metro||"4/4")+")"])],d.estilo||"");d.aplicar??={secao:-1,instrumento:-1};el("titulo").value=d.titulo;el("compassos").value=d.compassos;lista("modelo",modelosMapa.map((m,i)=>[i,m.nome]),Math.max(0,modelosMapa.findIndex(m=>m.nome===d.modelo)));
  for(const k of ["melodia","harmonia"])el(k).value=d[k]+1;el("voz").value=d.voz;el("fonte").selectedIndex=d.fonte;el("cifras").value=d.cifras;el("gravar").checked=d.gravar;el("manual").hidden=!d.fonte;
- el("resumo").textContent=d.modelo+" · "+d.colunas.length+" instrumentos · "+d.trechos.length+" trechos";grade();inspetor();registros();escopo()}
+ el("resumo").textContent=d.modelo+(d.ideia>=0?" · "+ideiasArranjo[d.ideia].nome:"")+" · "+d.colunas.length+" instrumentos · "+d.trechos.length+" trechos";grade();inspetor();registros();escopo()}
 function modal(t,fn){el("dt").textContent=t;el("df").replaceChildren();pendente=fn;el("dlg").showModal();return el("df")}
 el("dlg").onclose=()=>{if(el("dlg").returnValue==="ok"&&pendente){pendente();salvar();tela()}pendente=null};
 el("novoInst").onclick=()=>{let sel=criar("select");sel.setAttribute("aria-label","Instrumento");lista(sel,Object.entries(instrumentosMapa).map(([k,v])=>[k,v[1]]),"fl");modal("Adicionar instrumento",()=>{const [id,nome]=instrumentosMapa[sel.value];d.colunas.push({uid:uid(),nome,id,bateria:id==="drumset",pauta:-1});c=d.colunas.length-1;d.trechos.forEach(t=>t.celulas[c]={modo:-2,padrao:0})}).append(sel)};
 el("novoTrecho").onclick=()=>{const s=d.trechos[r];if(s.de>=s.ate){msg("Selecione um trecho com dois ou mais compassos para dividi-lo.");return}
  let pos,nom;const box=modal("Dividir "+s.nome,()=>{const split=pos.valueAsNumber;if(!Number.isInteger(split)||split<=s.de||split>s.ate){msg("O novo trecho deve começar dentro da seção.");return}const novo=structuredClone(s);novo.de=split;novo.nome=nom.value.trim()||"Trecho";s.ate=split-1;d.trechos.splice(++r,0,novo);d.aplicar={secao:-1,instrumento:-1}});nom=campo(box,"text","","Nome da nova seção",()=>{});pos=campo(box,"number",Math.floor((s.de+s.ate)/2)+1,"Compasso inicial",()=>{});pos.min=s.de+1;pos.max=s.ate};
-el("carregar").onclick=()=>{const n=el("compassos").valueAsNumber;if(!Number.isInteger(n)||n<1||n>9999){msg("Informe de 1 a 9999 compassos.");return}if(!confirm("Substituir a grade em edição pela formação selecionada?"))return;d=modelo(+el("modelo").value,n,d);r=c=0;salvar();tela();som()};
+function descreverRoteiro(){
+ const ideia=+el("roteiro").value;
+ el("descricaoRoteiro").textContent=ideia<0?"Comece com todas as células em Fazer pausa.":ideiasArranjo[ideia].descricao+" Forma fixa de 48 compassos. A dinâmica e o caráter são indicações de planejamento.";
+ el("compassos").disabled=ideia>=0;
+ if(ideia>=0)el("compassos").value=48;
+}
+el("roteiro").onchange=descreverRoteiro;
+el("carregar").onclick=()=>{const n=el("compassos").valueAsNumber;if(!Number.isInteger(n)||n<1||n>9999){msg("Informe de 1 a 9999 compassos.");return}if(!confirm("Substituir a grade em edição pela formação selecionada?"))return;d=modelo(+el("modelo").value,n,d,+el("roteiro").value);r=c=0;salvar();tela();som()};
 el("tecnica").onchange=e=>atualizar({modo:+e.target.value,padrao:0});el("padrao").onchange=e=>atualizar({padrao:+e.target.value});for(const k of ["grupo","nota"])el(k).oninput=e=>{d.trechos[r].celulas[c]={...cel(r,c),[k]:e.target.value};salvar()};
 el("escopo").onchange=e=>{d.aplicar={secao:+e.target.value,instrumento:-1};escopo();salvar()};el("umInst").onchange=e=>{d.aplicar.instrumento=+e.target.value;salvar()};
 for(const k of ["melodia","harmonia","voz","titulo","cifras","fonte","gravar","compassos"])el(k).onchange=e=>{const i=e.target;d[k]=k==="gravar"?i.checked:k==="fonte"?i.selectedIndex:k==="titulo"||k==="cifras"?i.value:i.valueAsNumber-(["melodia","harmonia"].includes(k)?1:0);el("manual").hidden=!d.fonte;salvar()};
