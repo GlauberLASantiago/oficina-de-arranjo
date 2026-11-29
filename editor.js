@@ -7,27 +7,55 @@ function nome(m){return m>=20?tecnicasMapa[m-20].codigo+" · "+tecnicasMapa[m-20
 function modelo(i,n,anterior){
  const p=montarModelo(i,n,[],-1);
  p.colunas.forEach(c=>c.uid=uid());
+ p.trechos.forEach(t=>p.colunas.forEach((_,i)=>t.celulas[i]={modo:-2,padrao:0}));
  return {...p,estilo:anterior?.estilo||"",formato:"oficina-de-arranjo",versao:1,projeto:uid(),titulo:anterior?.titulo||"Meu arranjo",modelo:modelosMapa[i].nome,compassos:n,melodia:anterior?.melodia??0,harmonia:anterior?.harmonia??0,voz:anterior?.voz??1,fonte:anterior?.fonte??0,cifras:anterior?.cifras||"",gravar:anterior?.gravar??true,aplicar:{secao:-1,instrumento:-1}};
 }
-let d=modelo(0,29),r=0,c=0,pendente=null,tempo;
+let d=modelo(0,29),r=0,c=0,pendente=null,tempo,copiada=null;
 function msg(t){el("estado").textContent=t;clearTimeout(tempo);tempo=setTimeout(()=>el("estado").textContent="",8000)}
 function salvar(){try{localStorage.setItem(chave,JSON.stringify(d))}catch{msg("Não foi possível guardar o rascunho. Exporte o JSON para conservá-lo.")}}
 function som(){if(!el("som").checked)return;try{const ctx=new AudioContext(),o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=520;g.gain.setValueAtTime(.04,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.08);o.start();o.stop(ctx.currentTime+.08);o.onended=()=>ctx.close()}catch{}}
 try{const raw=localStorage.getItem(chave);if(raw)d=verificarMapa(JSON.parse(raw));el("som").checked=localStorage.getItem("edutec.efeitos")==="true"}catch{msg("O rascunho guardado não pôde ser lido. Você pode abrir um JSON.")}
-const cel=(ri,ci)=>d.trechos[ri].celulas[ci]||{modo:-1,padrao:0};
+const cel=(ri,ci)=>d.trechos[ri].celulas[ci]||{modo:-2,padrao:0};
 function grade(){
  const tab=el("grade");tab.replaceChildren();const tr=tab.createTHead().insertRow();tr.append(criar("th","Instrumento"));
  for(const s of d.trechos){const th=criar("th",s.nome);th.append(criar("small","c. "+s.de+"–"+s.ate));tr.append(th)}
  const corpo=tab.createTBody();d.colunas.forEach((ins,ci)=>{const row=corpo.insertRow();row.append(criar("th",ins.nome));d.trechos.forEach((s,ri)=>{
  const v=celulaComEstilo(d,ins,cel(ri,ci)),b=criar("button",v.modo>=20?tecnicasMapa[v.modo-20].codigo:nome(v.modo));const pat=opcoesDoMapa(v.modo);
  if(v.modo>=0)b.append(criar("small",pat.length>1?pat[v.padrao]:tecnicasMapa[v.modo-20]?.nome||pat[0]));
- b.dataset.fam=tecnicasMapa[v.modo-20]?.familia||([4,5,13,14].includes(v.modo)?"base":"");b.setAttribute("aria-pressed",ri===r&&ci===c);b.setAttribute("aria-label",ins.nome+", "+s.nome+", "+nome(v.modo)+", "+pat[v.padrao]);b.onclick=()=>{el("grade").querySelector('[aria-pressed=true]')?.setAttribute("aria-pressed","false");b.setAttribute("aria-pressed","true");r=ri;c=ci;inspetor();if(innerWidth<851)el("inspetor").scrollIntoView({block:"center"})};row.insertCell().append(b);
+ b.dataset.celula="true";b.dataset.fam=tecnicasMapa[v.modo-20]?.familia||([4,5,13,14].includes(v.modo)?"base":"");b.setAttribute("aria-pressed",ri===r&&ci===c);b.setAttribute("aria-label",ins.nome+", "+s.nome+", "+nome(v.modo)+", "+pat[v.padrao]);b.onclick=()=>{el("grade").querySelector('[aria-pressed=true]')?.setAttribute("aria-pressed","false");b.setAttribute("aria-pressed","true");r=ri;c=ci;inspetor();if(innerWidth<851)el("inspetor").scrollIntoView({block:"center"})};row.insertCell().append(b);
  })})
 }
 function inspetor(){const v=cel(r,c),inst=d.colunas[c],t=tecnicasMapa[v.modo-20];el("alvo").textContent=inst.nome+" / "+d.trechos[r].nome;
  const herda=!!d.estilo && modoDaBase(inst,v)>=0;el("rotProprio").hidden=!herda;el("proprio").checked=!!v.estiloProprio;
  lista("tecnica",modosDaPauta(inst.bateria).map(k=>[k,nome(k)]),v.modo);const op=opcoesDoMapa(v.modo);lista("padrao",op.map((n,i)=>[i,n]),v.padrao);el("rotPadrao").hidden=op.length<=1 || (herda && !v.estiloProprio);el("rotGrupo").hidden=!(t?.vozes>1);el("grupo").value=v.grupo||"";el("nota").value=v.nota||"";el("ajuda").textContent=herda && !v.estiloProprio?"Esta célula usa a levada "+d.estilo+".":t?.vozes>1?"A voz 1 é a mais aguda. Use o mesmo nome de naipe nas células que formam o soli.":ajudaCamadas[v.modo]|| (v.modo===-1?"A escrita existente será preservada.":v.modo===-2?"A voz 1 receberá pausas neste trecho.":"A técnica escolhida será escrita na voz 1 da pauta de destino.");
 }
+function copiarCelula(){
+ const origem=celulaComEstilo(d,d.colunas[c],cel(r,c));
+ copiada=structuredClone(origem);
+ // Preserve a levada mostrada ao copiar para outra célula.
+ if(d.estilo && modoDaBase(d.colunas[c],origem)>=0) copiada.estiloProprio=true;
+ el("colarCelula").disabled=false;
+ msg("Célula copiada. Selecione o destino e cole.");
+}
+function colarCelula(){
+ if(!copiada){msg("Copie uma célula primeiro.");return}
+ if(!modosDaPauta(d.colunas[c].bateria).includes(copiada.modo)){
+  msg("Esta técnica é incompatível com o instrumento de destino.");return;
+ }
+ atualizar(structuredClone(copiada));som();msg("Célula colada.");
+}
+el("copiarCelula").onclick=copiarCelula;
+el("colarCelula").onclick=colarCelula;
+el("grade").addEventListener("keydown",e=>{
+ if(!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey)return;
+ if(e.key.toLowerCase()==="c"){e.preventDefault();copiarCelula()}
+ if(e.key.toLowerCase()==="v"){e.preventDefault();colarCelula();el("grade").querySelector('[aria-pressed=true]')?.focus()}
+});
+el("limparMapa").onclick=()=>{
+ if(!confirm("Colocar todas as células em Fazer pausa e apagar suas anotações?"))return;
+ d.trechos.forEach(t=>d.colunas.forEach((_,i)=>t.celulas[i]={modo:-2,padrao:0}));
+ d.aplicar={secao:-1,instrumento:-1};salvar();tela();som();msg("Mapa limpo. Todas as células estão em Fazer pausa.");
+};
 function atualizar(v){d.trechos[r].celulas[c]={...cel(r,c),...v};salvar();grade();inspetor()}
 function campo(parent,tipo,valor,texto,fn){const l=criar("label",texto),i=criar("input");i.type=tipo;i.value=valor;if(tipo==="number")i.min="0";i.onchange=()=>fn(tipo==="number"?i.valueAsNumber:i.value);l.append(i);parent.append(l);return i}
 function remover(parent,label,fn){const b=criar("button","Retirar");b.setAttribute("aria-label",label);b.onclick=()=>{if(confirm(label+"?")){fn();salvar();tela()}};parent.append(b)}
@@ -44,7 +72,7 @@ function tela(){numerarInstrumentos(d.colunas);lista("estilo",[["","Usar os padr
  el("resumo").textContent=d.modelo+" · "+d.colunas.length+" instrumentos · "+d.trechos.length+" trechos";grade();inspetor();registros();escopo()}
 function modal(t,fn){el("dt").textContent=t;el("df").replaceChildren();pendente=fn;el("dlg").showModal();return el("df")}
 el("dlg").onclose=()=>{if(el("dlg").returnValue==="ok"&&pendente){pendente();salvar();tela()}pendente=null};
-el("novoInst").onclick=()=>{let sel=criar("select");sel.setAttribute("aria-label","Instrumento");lista(sel,Object.entries(instrumentosMapa).map(([k,v])=>[k,v[1]]),"fl");modal("Adicionar instrumento",()=>{const [id,nome]=instrumentosMapa[sel.value];d.colunas.push({uid:uid(),nome,id,bateria:id==="drumset",pauta:-1});c=d.colunas.length-1}).append(sel)};
+el("novoInst").onclick=()=>{let sel=criar("select");sel.setAttribute("aria-label","Instrumento");lista(sel,Object.entries(instrumentosMapa).map(([k,v])=>[k,v[1]]),"fl");modal("Adicionar instrumento",()=>{const [id,nome]=instrumentosMapa[sel.value];d.colunas.push({uid:uid(),nome,id,bateria:id==="drumset",pauta:-1});c=d.colunas.length-1;d.trechos.forEach(t=>t.celulas[c]={modo:-2,padrao:0})}).append(sel)};
 el("novoTrecho").onclick=()=>{const s=d.trechos[r];if(s.de>=s.ate){msg("Selecione um trecho com dois ou mais compassos para dividi-lo.");return}
  let pos,nom;const box=modal("Dividir "+s.nome,()=>{const split=pos.valueAsNumber;if(!Number.isInteger(split)||split<=s.de||split>s.ate){msg("O novo trecho deve começar dentro da seção.");return}const novo=structuredClone(s);novo.de=split;novo.nome=nom.value.trim()||"Trecho";s.ate=split-1;d.trechos.splice(++r,0,novo);d.aplicar={secao:-1,instrumento:-1}});nom=campo(box,"text","","Nome da nova seção",()=>{});pos=campo(box,"number",Math.floor((s.de+s.ate)/2)+1,"Compasso inicial",()=>{});pos.min=s.de+1;pos.max=s.ate};
 el("carregar").onclick=()=>{const n=el("compassos").valueAsNumber;if(!Number.isInteger(n)||n<1||n>9999){msg("Informe de 1 a 9999 compassos.");return}if(!confirm("Substituir a grade em edição pela formação selecionada?"))return;d=modelo(+el("modelo").value,n,d);r=c=0;salvar();tela();som()};
