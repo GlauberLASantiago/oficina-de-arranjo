@@ -25,7 +25,7 @@ function tpcGrau(raiz, grau, classe) {
     return natural+7*ajuste
 }
 function acorde(texto) {
-    var limpo=texto.trim().replace(/♭/g,"b").replace(/♯/g,"#").replace(/△|Δ/g,"maj").replace(/ø7?/g,"m7b5").replace(/°/g,"dim").replace(/−/g,"m")
+    var limpo=texto.trim().replace(/^([a-g])/,function(l){return l.toUpperCase()}).replace(/\/([a-g])/,function(_,l){return "/"+l.toUpperCase()}).replace(/♭/g,"b").replace(/♯/g,"#").replace(/△|Δ/g,"maj").replace(/ø7?/g,"m7b5").replace(/°/g,"dim").replace(/−/g,"m")
     var m=/^([A-G])([#b]{0,2})([^/]*)(?:\/([A-G])([#b]{0,2}))?$/.exec(limpo)
     if(!m) throw Error("Cifra desconhecida: "+texto)
     var menorMaior=/^(?:[mM]|min)(?:\((?:maj7|7M|M7)\)|maj7|7M)$/i.test(m[3]) && !/^maj7$/i.test(m[3])

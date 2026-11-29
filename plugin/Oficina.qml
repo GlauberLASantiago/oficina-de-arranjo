@@ -8,7 +8,7 @@ MuseScore {
     id: oficina
     title: "Oficina de Arranjo"
     description: "Importe o mapa da Oficina de Arranjo e escreva os instrumentos na partitura."
-    version: "4.2.0"
+    version: "4.2.1"
     categoryCode: "composing-arranging-tools"
     pluginType: "dialog"
     requiresScore: true
@@ -58,7 +58,7 @@ MuseScore {
     function lerMetro(m,esperado,n) {
         var metro=m.timesigNominal.numerator+"/"+m.timesigNominal.denominator
         var tamanho=m.ticks.ticks/(division/2)
-        if(metro!==esperado || tamanho!==(esperado==="4/4"?8:6))
+        if(metro!==esperado || tamanho<=0 || tamanho>(esperado==="4/4"?8:6))
             throw Error("O padrão é em "+esperado+". Confira a fórmula e a duração do compasso "+n+".")
         return tamanho
     }
@@ -124,6 +124,7 @@ MuseScore {
                 }
                 grade.push(vigente)
             }
+            while(grade.length<(esperado==="4/4"?8:6)) grade.push(vigente)
             barras.push(grade)
         }
         return {barras:barras,inserir:inserir,avisos:avisos}
@@ -163,7 +164,7 @@ MuseScore {
             var inicio=comp.tick.ticks, unidade=division/2
             var tamanho=lerMetro(comp,celula.metro,n)
             var substituir=false, grade=[], solo=[]
-            for(var k=0;k<tamanho;k++) grade.push({ocupado:false,ataque:false,altura:0})
+            for(var k=0;k<(celula.metro==="4/4"?8:6);k++) grade.push({ocupado:false,ataque:false,altura:0})
             for(var seg=comp.firstSegment;seg;seg=seg.nextInMeasure) {
                 var el=seg.elementAt(fonte)
                 if((modo===0 || modo===3 || modo===9 || modo===11 || modo===12 || lerLinha || conjunto) && el && el.type===Element.CHORD) {
@@ -195,8 +196,8 @@ MuseScore {
                     eventos=Musica.compor(3,tamanhoBloco===2 ? 2 : tamanhoBloco===3 ? 0 : 3,atual,seguinte,grade,0,memoria)
                     eventos.forEach(function(ev){var v=ev.p.length-1-numero;ev.p=[ev.p[v]];ev.tpc=[ev.tpc[v]]})
                 } else eventos=ritmo ? Musica.tocarLevada(modo,ritmo,atual) : Musica.compor(modo,tipo,atual,seguinte,grade,0,memoria)} catch(err) {throw Error("Compasso "+n+": "+err.message)}
+            eventos=eventos.filter(function(e){return e.s<tamanho}).map(function(e){return Object.assign({},e,{d:Math.min(e.d,tamanho-e.s)})})
             for(var j=0;j<eventos.length;j++) {
-                if(eventos[j].d===5) throw Error("Bloco de cinco colcheias no compasso "+n+". Divida a nota de origem antes de gerar esse bloco.")
                 if(eventos[j].p.some(function(p){ return p<0 || p>127 })) throw Error("Altura fora do intervalo MIDI no compasso "+n+".")
             }
             if(modo!==5 && !(celula && celula.bateria)) for(var kNota=0;kNota<eventos.length;kNota++) {
@@ -235,8 +236,6 @@ MuseScore {
                 var e=eventos[j], soando=e && e.s===pos
                 if(!e && !b.swing) break
                 var d=soando ? e.d : (e ? e.s : b.tamanho)-pos
-                if(d===5) d=4
-                if(d===7 && !soando) d=6
                 // Swing marcado: a segunda colcheia entra na quarta semicolcheia do pulso.
                 function subdivisao(slot) {return 2*slot+(b.swing && slot%2 ? 1 : 0)}
                 var t=b.inicio+subdivisao(pos)*division/4
@@ -407,6 +406,10 @@ MuseScore {
             if(!planos.length) throw Error("Escolha ao menos um padrão ou uma pausa no mapa.")
             var novas=cols.filter(function(c,k){return c.pauta<0 && usados[k]}).length
             var resumo=(parcial ? mapa.trechos[secao].nome+" · compassos "+mapa.trechos[secao].de+" a "+mapa.trechos[secao].ate+(instrumento>=0 ? " · "+cols[instrumento].nome : "") : mapa.trechos.length+" trecho(s)")+", "+contagem+" ataques e "+novas+" novo(s) instrumento(s)."
+            if(mapa.trechos[mapa.trechos.length-1].ate<curScore.nmeasures) avisos.push("O mapa termina no compasso "+mapa.trechos[mapa.trechos.length-1].ate+" e a partitura tem "+curScore.nmeasures+" compassos. Amplie o último trecho no editor para incluir o final.")
+            var medida=curScore.firstMeasure,curtos=[]
+            for(var num=1;medida;num++,medida=medida.nextMeasure) if(medida.ticks.ticks<medida.timesigNominal.ticks) curtos.push(num)
+            if(curtos.length) avisos.push("Compassos incompletos adaptados à duração real: "+curtos.join(", ")+".")
             var relato=avisos.length ? "\n"+avisos.join("\n") : ""
             if(!aplicar){pronto=true;aviso="Prévia. "+resumo+(pautaBackground>=0?" Background melódico: voz 1 da segunda pauta, incluindo as pausas.":" Background melódico: gerado pelo padrão.")+relato;return}
             var referencia=armadurasDaMelodia()
