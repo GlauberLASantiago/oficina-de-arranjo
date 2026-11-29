@@ -39,7 +39,7 @@ function registros(){
 function escopo(){lista("escopo",[[-1,"Mapa inteiro"],...d.trechos.map((s,i)=>[i,s.nome+" · c. "+s.de+"–"+s.ate])],d.aplicar.secao);lista("umInst",[[-1,"Todos os instrumentos"],...d.colunas.map((s,i)=>[i,s.nome])],d.aplicar.instrumento);el("umInst").disabled=d.aplicar.secao<0}
 el("estilo").onchange=e=>{d.estilo=e.target.value;salvar();grade();inspetor();som()};
 el("proprio").onchange=e=>atualizar({estiloProprio:e.target.checked});
-function tela(){lista("estilo",[["","Usar os padrões individuais do mapa"],...ritmos.map(v=>[v.nome,v.nome+" ("+(v.metro||"4/4")+")"])],d.estilo||"");d.aplicar??={secao:-1,instrumento:-1};el("titulo").value=d.titulo;el("compassos").value=d.compassos;lista("modelo",modelosMapa.map((m,i)=>[i,m.nome]),Math.max(0,modelosMapa.findIndex(m=>m.nome===d.modelo)));
+function tela(){numerarInstrumentos(d.colunas);lista("estilo",[["","Usar os padrões individuais do mapa"],...ritmos.map(v=>[v.nome,v.nome+" ("+(v.metro||"4/4")+")"])],d.estilo||"");d.aplicar??={secao:-1,instrumento:-1};el("titulo").value=d.titulo;el("compassos").value=d.compassos;lista("modelo",modelosMapa.map((m,i)=>[i,m.nome]),Math.max(0,modelosMapa.findIndex(m=>m.nome===d.modelo)));
  for(const k of ["melodia","harmonia"])el(k).value=d[k]+1;el("voz").value=d.voz;el("fonte").selectedIndex=d.fonte;el("cifras").value=d.cifras;el("gravar").checked=d.gravar;el("manual").hidden=!d.fonte;
  el("resumo").textContent=d.modelo+" · "+d.colunas.length+" instrumentos · "+d.trechos.length+" trechos";grade();inspetor();registros();escopo()}
 function modal(t,fn){el("dt").textContent=t;el("df").replaceChildren();pendente=fn;el("dlg").showModal();return el("df")}

@@ -8,7 +8,7 @@ MuseScore {
     id: oficina
     title: "Oficina de Arranjo"
     description: "Importe o mapa da Oficina de Arranjo e escreva os instrumentos na partitura."
-    version: "4.2.1"
+    version: "4.2.2"
     categoryCode: "composing-arranging-tools"
     pluginType: "dialog"
     requiresScore: true
@@ -419,6 +419,14 @@ MuseScore {
                 cols[k].criada=true;cols[k].pauta=curScore.nstaves;acrescentarParte(cols[k].id,referencia)
                 if(curScore.nstaves<=cols[k].pauta) throw Error("Não foi possível criar a pauta de "+cols[k].nome+".")
             }
+            cols.forEach(function(col){
+                if(col.pauta<0 || col.pauta===mapa.melodia || col.pauta===pautaBackground) return
+                var parte=parteDaPauta(col.pauta), tick=fraction(0,1)
+                var abreviado=parte.shortName.replace(/<[^>]*>/g,"").replace(/ [0-9]+$/,"")
+                var numero=/ ([0-9]+)$/.exec(col.nome)
+                curScore.setInstrumentName(parte,tick,col.nome)
+                curScore.setInstrumentAbbreviature(parte,tick,abreviado+(numero?" "+numero[1]:""))
+            })
             for(var j=0;j<planos.length;j++) {
                 var dest=cols[planos[j].col].pauta
                 if(dest>=0) escrever(planos[j].barras,dest*4,-1,true)

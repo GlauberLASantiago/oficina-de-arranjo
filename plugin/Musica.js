@@ -1166,6 +1166,18 @@ var modelosMapa=[
     {nome:"Orquestra sinfônica · formação reduzida",linhas:soliModelo(["fl","ob","cl"],3).concat(linhasModelo("fg/corda hn/harm tp/eco tb/harm"),soliModelo(["vn","vn","va"],3),linhasModelo("vc/corda cb/baixo"))},
     {nome:"Orquestra de sopros",linhas:soliModelo(["fl","ob","cl"],3).concat(linhasModelo("fg/corda sax/eco ten/harm bar/baixo"),soliModelo(["tp","hn","tb"],3),linhasModelo("eu/harm tu/baixo bt/kit"))}
 ]
+function numerarInstrumentos(colunas){
+    var totais={},indices={}
+    colunas.forEach(function(c){totais[c.id]=(totais[c.id]||0)+1})
+    colunas.forEach(function(c){
+        indices[c.id]=(indices[c.id]||0)+1
+        var chave=Object.keys(instrumentosMapa).find(function(k){return instrumentosMapa[k][0]===c.id})
+        if(!chave) return
+        var base=instrumentosMapa[chave][1]
+        var semNumero=c.nome.replace(/ [0-9]+$/,"")
+        if(semNumero===base) c.nome=base+(totais[c.id]>1?" "+indices[c.id]:"")
+    })
+}
 function montarModelo(idx,total,existentes,melodia) {
     var cols=existentes.map(function(c){return Object.assign({},c)}),usados={},contas={}
     usados[melodia]=true
@@ -1193,6 +1205,7 @@ function montarModelo(idx,total,existentes,melodia) {
             }
         })
     })
+    numerarInstrumentos(cols)
     return {colunas:cols,trechos:secoes}
 }
 // Formato que o editor web e o importador do MuseScore compartilham.
@@ -1252,5 +1265,6 @@ function verificarMapa(d) {
         })
     })
     if(d.aplicar){exigir(inteiro(d.aplicar.secao,-1,d.trechos.length-1) && inteiro(d.aplicar.instrumento,-1,d.colunas.length-1) && (d.aplicar.secao>=0 || d.aplicar.instrumento===-1),"Confira o trecho a refazer.")}
+    numerarInstrumentos(d.colunas)
     return d
 }
