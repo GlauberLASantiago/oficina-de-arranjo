@@ -8,7 +8,7 @@ MuseScore {
     id: oficina
     title: "Oficina de arranjo GL (Groove Lab)"
     description: "Importe o mapa da Oficina de arranjo GL (Groove Lab) e escreva os instrumentos na partitura."
-    version: "4.3.1"
+    version: "4.4.0"
     categoryCode: "composing-arranging-tools"
     pluginType: "dialog"
     requiresScore: true
@@ -20,6 +20,7 @@ MuseScore {
     property int pautaBackground: -1
     property string aviso: ""
     property bool pronto: false
+    property string avisoAdaptacao: ""
     onRun: { aviso="Abra o mapa JSON exportado pelo site para conferir os destinos." }
     function parteDaPauta(indice) {
         for(var i=0;i<curScore.parts.length;i++) {
@@ -58,7 +59,7 @@ MuseScore {
     function lerMetro(m,esperado,n) {
         var metro=m.timesigNominal.numerator+"/"+m.timesigNominal.denominator
         var tamanho=m.ticks.ticks/(division/2)
-        if(metro!==esperado || tamanho<=0 || tamanho>Musica.tamanhoMetro(esperado))
+        if(tamanho<=0 || tamanho>Musica.tamanhoMetro(metro))
             throw Error("O padrão é em "+esperado+". Confira a fórmula e a duração do compasso "+n+".")
         return tamanho
     }
@@ -71,14 +72,16 @@ MuseScore {
             if(r.aviso) avisos.push("Compasso "+n+": "+r.aviso)
             return r
         }
-        function interpretar(h,tick,inicio,n,anterior) {
+        function interpretar(h,tick,inicio,n,anterior,ordem) {
             var nome=h.text
             try {
                 if(!nome) {
                     if(!mapa) mapa=cifrasPersistidas()
                     var parte=0
                     while(parte+1<curScore.parts.length && curScore.parts[parte+1].startTrack<=staff*4) parte++
-                    nome=mapa[[parte,n,staff-curScore.parts[parte].startTrack/4+1,tick-inicio].join("/")]
+                    var chave=[parte,n,staff-curScore.parts[parte].startTrack/4+1,tick-inicio].join("/")
+                    var todas=mapa["_todas/"+chave]
+                    nome=todas?todas[ordem||0]:mapa[chave]
                 }
                 var delta=h.text ? deslocamento(staff,tick) : 0
                 var anteriorEscrito=anterior ? Musica.acorde(Musica.nomeAcorde(anterior,-delta)) : null
@@ -97,18 +100,26 @@ MuseScore {
                     if(h.type!==Element.HARMONY || Math.floor(h.track/4)!==staff) continue
                     if(n<primeiro && manual) continue
                     var slot=(seg.tick-inicio)/(division/2)
-                    if(n>=primeiro && (slot%1 || slot<0 || slot>=tamanho)) throw Error("Cifra fora da grade de colcheias no compasso "+n+".")
+                    if(n>=primeiro && (slot<0 || slot>=tamanho)) {avisos.push("Compasso "+n+": cifra fora da duração real; posição aproximada.");slot=Math.max(0,Math.min(Math.ceil(tamanho)-1,slot))}
+                    if(slot%1){avisos.push("Compasso "+n+": cifra entre colcheias; leitura aproximada na grade.");slot=Math.floor(slot)}
                     if(n<primeiro){precedente={simbolo:h,tick:seg.tick,inicio:inicio,n:n}; continue}
-                    if(existentes[slot]) throw Error("Duas cifras na mesma posição do compasso "+n+". Escolha uma pauta com harmonia inequívoca.")
-                    existentes[slot]={h:h,tick:seg.tick}
+                    if(!existentes[slot]) existentes[slot]=[]
+                    existentes[slot].push({h:h,tick:seg.tick,ordem:existentes[slot].length})
                 }
             }
             if(n<primeiro) continue
+            var posicoes=Object.keys(existentes).map(Number).sort(function(a,b){return a-b}),distribuidos={}
+            posicoes.forEach(function(pos,idx){
+                var itens=existentes[pos],fim=idx+1<posicoes.length?posicoes[idx+1]:tamanho
+                if(itens.length>1) avisos.push("Compasso "+n+": "+itens.length+" cifras sobrepostas na importação; distribuídas igualmente até a próxima posição (estimativa).")
+                itens.forEach(function(item,j){var alvo=Math.floor(pos+(fim-pos)*j/itens.length);distribuidos[alvo]=item})
+            })
+            existentes=distribuidos
             var simbolos=manual ? progressao[(n-(inicioTrecho ? 1 : primeiro))%progressao.length] : []
             if(manual && tamanho%simbolos.length!==0) throw Error("Distribua igualmente as cifras do compasso "+n+" na grade de colcheias.")
             for(var s=0;s<tamanho;s++) {
                 if(!vigente && precedente && !manual && !existentes[s]) vigente=interpretar(precedente.simbolo,precedente.tick,precedente.inicio,precedente.n,null).a
-                var anterior=existentes[s] ? interpretar(existentes[s].h,existentes[s].tick,inicio,n,vigente) : null
+                var anterior=existentes[s] ? interpretar(existentes[s].h,existentes[s].tick,inicio,n,vigente,existentes[s].ordem) : null
                 if(!manual) {
                     if(anterior) vigente=anterior.a
                     if(!vigente) {vigente=Musica.acorde("C"); avisos.push("Compasso "+n+": sem cifra inicial; referência provisória C.")}
@@ -124,7 +135,7 @@ MuseScore {
                 }
                 grade.push(vigente)
             }
-            while(grade.length<Musica.tamanhoMetro(esperado)) grade.push(vigente)
+            while(grade.length<Musica.tamanhoMetro(m.timesigNominal.numerator+"/"+m.timesigNominal.denominator)) grade.push(vigente)
             barras.push(grade)
         }
         return {barras:barras,inserir:inserir,avisos:avisos}
@@ -162,9 +173,11 @@ MuseScore {
         for(var n=1;n<=ultimo;n++,comp=comp.nextMeasure) {
             if(n<primeiro) continue
             var inicio=comp.tick.ticks, unidade=division/2
-            var tamanho=lerMetro(comp,celula.metro,n)
+            var metroAtual=comp.timesigNominal.numerator+"/"+comp.timesigNominal.denominator
+            var ritmoAtual=ritmo?Musica.adaptarRitmo(ritmo,metroAtual):null
+            var tamanho=lerMetro(comp,metroAtual,n)
             var substituir=false, grade=[], solo=[]
-            for(var k=0;k<Musica.tamanhoMetro(celula.metro);k++) grade.push({ocupado:false,ataque:false,altura:0})
+            for(var k=0;k<Musica.tamanhoMetro(metroAtual);k++) grade.push({ocupado:false,ataque:false,altura:0})
             for(var seg=comp.firstSegment;seg;seg=seg.nextInMeasure) {
                 var el=seg.elementAt(fonte)
                 if((modo===0 || modo===3 || modo===9 || modo===11 || modo===12 || lerLinha || conjunto) && el && el.type===Element.CHORD) {
@@ -186,7 +199,7 @@ MuseScore {
             memoria.oitavaAjustada=false
             var eventos
             try {
-                if(modo===15 || modo===16) eventos=Musica.acompanhamentoAcordes(tipo,atual,i,celula.id,memoria,modo===15?ritmo:null)
+                if(modo===15 || modo===16) eventos=Musica.acompanhamentoAcordes(tipo,atual,i,celula.id,memoria,modo===15?ritmoAtual:null)
                 else if(modo===9 && usarBackground) eventos=solo
                 else if(tecnica) eventos=Musica.eventosTecnica(tecnica,tipo,atual,solo,memoria,celula.bateria,
                     /bass|contrabass|tuba/.test(celula.id),/piano|guitar|harp|vibraphone/.test(celula.id),usarBackground)
@@ -196,7 +209,7 @@ MuseScore {
                     var numero=tipo-(tipo<2 ? 0 : tipo<5 ? 2 : 5)
                     eventos=Musica.compor(3,tamanhoBloco===2 ? 2 : tamanhoBloco===3 ? 0 : 3,atual,seguinte,grade,0,memoria)
                     eventos.forEach(function(ev){var v=ev.p.length-1-numero;ev.p=[ev.p[v]];ev.tpc=[ev.tpc[v]]})
-                } else eventos=ritmo ? Musica.tocarLevada(modo,ritmo,atual,i) : Musica.compor(modo,tipo,atual,seguinte,grade,0,memoria)} catch(err) {throw Error("Compasso "+n+": "+err.message)}
+                } else eventos=ritmoAtual ? Musica.tocarLevada(modo,ritmoAtual,atual,i) : Musica.compor(modo,tipo,atual,seguinte,grade,0,memoria)} catch(err) {throw Error("Compasso "+n+": "+err.message)}
             eventos=eventos.filter(function(e){return e.s<tamanho}).map(function(e){return Object.assign({},e,{d:Math.min(e.d,tamanho-e.s)})})
             for(var j=0;j<eventos.length;j++) {
                 if(eventos[j].p.some(function(p){ return p<0 || p>127 })) throw Error("Altura fora do intervalo MIDI no compasso "+n+".")
@@ -215,7 +228,7 @@ MuseScore {
             }
             if(memoria.oitavaAjustada) compassosAjustados.push(n)
             ataques+=eventos.length
-            plano.push({substituir:substituir,inicio:inicio,eventos:eventos,tamanho:tamanho,swing:ritmo && ritmo.swing})
+            plano.push({substituir:substituir,inicio:inicio,eventos:eventos,tamanho:tamanho,swing:ritmoAtual && ritmoAtual.swing})
         }
         if((modo===0 || modo===3 || modo===9) && !temFonte && !celula) throw Error("Escolha uma voz de origem que contenha a melodia.")
         if(!ataques && !conjunto && !celula) throw Error("O trecho não tem espaço para este padrão. Para o contracanto, escolha uma pausa de pelo menos uma colcheia.")
@@ -412,6 +425,7 @@ MuseScore {
             var medida=curScore.firstMeasure,curtos=[]
             for(var num=1;medida;num++,medida=medida.nextMeasure) if(medida.ticks.ticks<medida.timesigNominal.ticks) curtos.push(num)
             if(curtos.length) avisos.push("Compassos incompletos adaptados à duração real: "+curtos.join(", ")+".")
+            if(avisoAdaptacao) avisos.unshift(avisoAdaptacao)
             var relato=avisos.length ? "\n"+avisos.join("\n") : ""
             if(!aplicar){pronto=true;aviso="Prévia. "+resumo+(pautaBackground>=0?" Background melódico: voz 1 da segunda pauta, incluindo as pausas.":" Background melódico: gerado pelo padrão.")+relato;return}
             var referencia=armadurasDaMelodia()
@@ -461,6 +475,19 @@ MuseScore {
             arquivo.textDocument.source=""
             arquivo.textDocument.source=url
             var d=Musica.verificarMapa(JSON.parse(arquivo.text.replace(/^\uFEFF/,"")))
+            avisoAdaptacao=""
+            if(d.compassos!==curScore.nmeasures){
+                avisoAdaptacao="Mapa adaptado de "+d.compassos+" para "+curScore.nmeasures+" compassos. O último trecho foi estendido ou cortado para alcançar o final."
+                d.trechos=d.trechos.filter(function(t){return t.de<=curScore.nmeasures})
+                if(!d.trechos.length) throw Error("Nenhum trecho do mapa começa dentro da partitura.")
+                d.trechos.forEach(function(t){t.ate=Math.min(t.ate,curScore.nmeasures)})
+                d.trechos[d.trechos.length-1].ate=curScore.nmeasures
+                d.compassos=curScore.nmeasures
+            }
+            var metros=[],medidaFonte=curScore.firstMeasure
+            while(medidaFonte){var mf=medidaFonte.timesigNominal.numerator+"/"+medidaFonte.timesigNominal.denominator;if(metros.indexOf(mf)<0)metros.push(mf);medidaFonte=medidaFonte.nextMeasure}
+            if(metros.some(function(m){return m!=="4/4"})) avisoAdaptacao+=(avisoAdaptacao?"\n":"")+"Levadas adaptadas às fórmulas da partitura: "+metros.join(", ")+"."
+
             if(d.melodia>=curScore.nstaves || d.harmonia>=curScore.nstaves) throw Error("As pautas de origem indicadas no mapa não existem nesta partitura.")
             var salvo=JSON.parse(curScore.metaTag("oficinaWebV1") || "null")
             var anteriores=salvo && salvo.projeto===d.projeto ? salvo.colunas : []

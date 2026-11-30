@@ -257,7 +257,11 @@ function simbolosXML(xml,divisao) {
                         }
                         var nome=raiz+q+(baixo?"/"+baixo:"")
                         var delta=transposicoes[pauta]===undefined ? transposicoes[0] : transposicoes[pauta]
-                        try {mapa[chave]=nomeAcorde(acorde(nome),delta)} catch(err) {mapa[chave]=tpcNome(acorde(raiz).rt+delta)+q+(baixo?"/"+tpcNome(acorde(baixo).rt+delta):"")}
+                        var simbolo
+                        try {simbolo=nomeAcorde(acorde(nome),delta)} catch(err) {simbolo=tpcNome(acorde(raiz).rt+delta)+q+(baixo?"/"+tpcNome(acorde(baixo).rt+delta):"")}
+                        mapa[chave]=simbolo
+                        if(!mapa["_todas/"+chave]) mapa["_todas/"+chave]=[]
+                        mapa["_todas/"+chave].push(simbolo)
                     }
                 }
             }
@@ -517,6 +521,29 @@ bateriasTropical.forEach(function(p){
     var tam=Number(p.timeSig.split("/")[0])*8/Number(p.timeSig.split("/")[1])
     ritmos.push({nome:"Tropical · "+p.name,metro:p.timeSig,baixo:Array(tam).fill(-1),tropical:p})
 })
+function adaptarRitmo(r,metro){
+    if((r.metro||"4/4")===metro)return r
+    var jazz=/jazz|swing/i.test(r.nome)
+    var referencia=jazz && metro==="3/4"?ritmoPorNome("Jazz swing 3/4 · Valsa no ride"):null
+    if(!referencia && metro==="6/8")referencia=ritmoPorNome("6/8 · Balada composta")
+    if(referencia)return referencia
+    var tam=tamanhoMetro(metro),original=r.baixo.length,novo=Object.assign({},r,{metro:metro,swing:!!r.swing && metro.split("/")[1]==="4"})
+    novo.baixo=Array.from({length:tam},function(_,i){return r.baixo[i%original]})
+    ;["bumbo","caixa","aro","conducao"].forEach(function(k){
+        novo[k]=[]
+        for(var i=0;i<tam;i++)if((r[k]||[]).indexOf(i%original)>=0)novo[k].push(i)
+    })
+    novo.extras=[]
+    for(var i=0;i<tam;i++)(r.extras||[]).forEach(function(e){if(e[0]===i%original)novo.extras.push([i,e[1]])})
+    if(r.tropical){
+        var source=r.tropical,res=source.resolution,events=[]
+        for(var bar=0;bar<source.bars;bar++)for(var i=0;i<tam*res/8;i++){
+            source.events.forEach(function(e){if(e.step===bar*original*res/8+i%(original*res/8))events.push({step:bar*tam*res/8+i,id:e.id,velocity:e.velocity})})
+        }
+        novo.tropical=Object.assign({},source,{timeSig:metro,events:events})
+    }
+    return novo
+}
 function tamanhoMetro(metro){
     var p=metro.split("/")
     return Number(p[0])*8/Number(p[1])
