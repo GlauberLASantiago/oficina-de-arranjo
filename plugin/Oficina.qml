@@ -8,7 +8,7 @@ MuseScore {
     id: oficina
     title: "Oficina de arranjo GL (Groove Lab)"
     description: "Importe o mapa da Oficina de arranjo GL (Groove Lab) e escreva os instrumentos na partitura."
-    version: "4.3.0"
+    version: "4.3.1"
     categoryCode: "composing-arranging-tools"
     pluginType: "dialog"
     requiresScore: true

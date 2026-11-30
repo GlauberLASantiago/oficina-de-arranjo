@@ -1219,7 +1219,8 @@ var modelosMapa=[
     {nome:"Jazz band · big band",linhas:soliModelo(["sax","sax","ten","ten"],4).concat(linhasModelo("bar/baixo"),soliModelo(["tp","tp","tp","tp"],4),soliModelo(["tb","tb","tb","tbg"],4),linhasModelo("pn/piano gu/guitarra cb/baixo bt/kit"))},
     {nome:"Orquestra de cordas",linhas:soliModelo(["vn","vn","va"],3).concat(linhasModelo("vc/corda cb/baixo"))},
     {nome:"Orquestra sinfônica · formação reduzida",linhas:soliModelo(["fl","ob","cl"],3).concat(linhasModelo("fg/corda hn/harm tp/eco tb/harm"),soliModelo(["vn","vn","va"],3),linhasModelo("vc/corda cb/baixo"))},
-    {nome:"Orquestra de sopros",linhas:soliModelo(["fl","ob","cl"],3).concat(linhasModelo("fg/corda sax/eco ten/harm bar/baixo"),soliModelo(["tp","hn","tb"],3),linhasModelo("eu/harm tu/baixo bt/kit"))}
+    {nome:"Orquestra de sopros",linhas:soliModelo(["fl","ob","cl"],3).concat(linhasModelo("fg/corda sax/eco ten/harm bar/baixo"),soliModelo(["tp","hn","tb"],3),linhasModelo("eu/harm tu/baixo bt/kit"))},
+    {nome:"Naipe com quatro · 2 saxes altos, 2 tenores + baixo e bateria",linhas:soliModelo(["sax","sax","ten","ten"],4).concat(linhasModelo("cb/baixo bt/kit"))}
 ]
 function numerarInstrumentos(colunas){
     var totais={},indices={}
